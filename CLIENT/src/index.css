@@ -10,6 +10,26 @@ html {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background-color: #F5F5F7;
+  color: #1D1D1F;
+}
+
+html.dark body {
+  background-color: #0B0B0D;
+  color: #F5F5F7;
+}
+
+::selection {
+  background-color: rgba(0, 113, 227, 0.18);
+}
+
+:focus-visible {
+  outline: 2px solid rgba(0, 113, 227, 0.65);
+  outline-offset: 2px;
 }
 
 /* Custom subtle scrollbar */

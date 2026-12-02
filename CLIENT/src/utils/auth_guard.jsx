@@ -11,12 +11,24 @@ const Auth_Guard = (Input_Comp) => {
     const [checkingAuth, setCheckingAuth] = useState(true);
 
     useEffect(() => {
-      dispatch(isLoggedIn()).then((data) => {
-        if (!data?.payload?.status) {
-          navigate('/auth');
-        }
-        setCheckingAuth(false);
-      });
+      let isMounted = true;
+      dispatch(isLoggedIn())
+        .then((data) => {
+          if (!isMounted) return;
+          if (!data?.payload?.status) {
+            navigate('/auth', { replace: true });
+          }
+          setCheckingAuth(false);
+        })
+        .catch(() => {
+          if (!isMounted) return;
+          navigate('/auth', { replace: true });
+          setCheckingAuth(false);
+        });
+
+      return () => {
+        isMounted = false;
+      };
     }, [dispatch, navigate]);
 
     if (checkingAuth) return <LoadingCursor />;
