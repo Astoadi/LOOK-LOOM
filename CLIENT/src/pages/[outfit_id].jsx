@@ -1,11 +1,21 @@
 import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import {
+  ArrowLeft,
+  Camera,
+  Check,
+  Pencil,
+  Heart,
+  Sparkles,
+  Shirt,
+} from 'lucide-react';
 import Auth_Guard from '../utils/auth_guard';
 import Navbar from '../components/navbar';
 import Footer from '../components/footer';
 import Snackbar from '../components/snackbar';
 import Spinner from '../components/spinner';
+import EmptyState from '../components/EmptyState.jsx';
 import { ScrollReveal } from '../components/motion/index.jsx';
 import {
   change_favorite_status,
@@ -16,6 +26,7 @@ import {
   update_outfit_body,
   update_outfit_image,
 } from '../redux/actions/outfits';
+import { isValidRouteId, sanitizeImageUrl, validateImageFile } from '../utils/security.js';
 
 function SOutfit() {
   const { outfit_id } = useParams();
@@ -43,16 +54,33 @@ function SOutfit() {
   const [snackbar, setSnackbar] = React.useState({ show: false, type: 'success', message: '' });
 
   const imageInputRef = React.useRef(null);
-  const closeSnackbar = () => setSnackbar((prev) => ({ ...prev, show: false }));
+  const closeSnackbar = React.useCallback(
+    () => setSnackbar((prev) => ({ ...prev, show: false })),
+    []
+  );
 
-  // Fetch Outfit
+  // Revoke object URL on change or unmount to avoid memory leaks
   React.useEffect(() => {
+    return () => {
+      if (newImagePreview && newImagePreview.startsWith('blob:')) {
+        URL.revokeObjectURL(newImagePreview);
+      }
+    };
+  }, [newImagePreview]);
+
+  React.useEffect(() => {
+    if (!isValidRouteId(outfit_id)) {
+      setPending(false);
+      setEmptyMessage('Invalid outfit identifier.');
+      return;
+    }
+
     const fetchOutfit = async () => {
       try {
         setPending(true);
         await dispatch(get_outfit_by_id({ outfit_id }));
       } catch (e) {
-        console.error(e);
+        if (import.meta?.env?.DEV) console.error(e);
         setEmptyMessage('Failed to load outfit details.');
       } finally {
         setPending(false);
@@ -61,7 +89,6 @@ function SOutfit() {
     fetchOutfit();
   }, [dispatch, outfit_id]);
 
-  // Sync outfit state
   React.useEffect(() => {
     if (outfitState.outfit) {
       setCurrOutfit(outfitState.outfit);
@@ -78,16 +105,24 @@ function SOutfit() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.type.startsWith('image/')) {
-      setNewOutfitImage(file);
-      const previewUrl = URL.createObjectURL(file);
-      setNewImagePreview(previewUrl);
-    } else {
-      setSnackbar({ show: true, type: 'error', message: 'Please select a valid image file.' });
+    const validation = validateImageFile(file);
+    if (!validation.valid) {
+      setSnackbar({ show: true, type: 'error', message: validation.error });
+      if (imageInputRef.current) imageInputRef.current.value = '';
+      return;
     }
+
+    if (newImagePreview && newImagePreview.startsWith('blob:')) {
+      URL.revokeObjectURL(newImagePreview);
+    }
+    setNewOutfitImage(file);
+    setNewImagePreview(URL.createObjectURL(file));
   };
 
   const handleCancelNewImage = () => {
+    if (newImagePreview && newImagePreview.startsWith('blob:')) {
+      URL.revokeObjectURL(newImagePreview);
+    }
     setNewOutfitImage(null);
     setNewImagePreview(null);
     if (imageInputRef.current) imageInputRef.current.value = '';
@@ -102,11 +137,13 @@ function SOutfit() {
       const res = await dispatch(update_outfit_image({ outfit_id, outfit_image: newOutfitImage }));
       if (!res.error) {
         setOutfitImage(newImagePreview);
-        handleCancelNewImage();
-        setSnackbar({ show: true, type: 'success', message: 'Outfit image updated successfully.' });
+        setNewOutfitImage(null);
+        setNewImagePreview(null);
+        if (imageInputRef.current) imageInputRef.current.value = '';
+        setSnackbar({ show: true, type: 'success', message: 'Outfit photo updated.' });
         await dispatch(get_outfit());
       } else {
-        setSnackbar({ show: true, type: 'error', message: 'Failed to update image.' });
+        setSnackbar({ show: true, type: 'error', message: 'Failed to update photo.' });
       }
     } catch {
       setSnackbar({ show: true, type: 'error', message: 'An unexpected error occurred.' });
@@ -130,7 +167,7 @@ function SOutfit() {
         setOutfitBody(newOutfitBody.trim());
         setEditMode(false);
         setNewOutfitBody('');
-        setSnackbar({ show: true, type: 'success', message: 'Styling notes updated.' });
+        setSnackbar({ show: true, type: 'success', message: 'Notes updated.' });
         await dispatch(get_outfit());
       } else {
         setSnackbar({ show: true, type: 'error', message: 'Failed to update description.' });
@@ -150,7 +187,7 @@ function SOutfit() {
       await dispatch(get_outfit());
       await dispatch(get_favorite_outfits());
     } catch (e) {
-      console.error(e);
+      if (import.meta?.env?.DEV) console.error(e);
       setLike(!newStatus);
     }
   };
@@ -166,19 +203,21 @@ function SOutfit() {
       setSnackbar({
         show: true,
         type: 'info',
-        message: newWearable ? 'Marked as clean and ready to wear.' : 'Marked as dirty for laundry.',
+        message: newWearable ? 'Marked as clean and ready to wear.' : 'Marked for laundry.',
       });
       await dispatch(get_outfit());
     } catch {
       setWearable(!newWearable);
-      setSnackbar({ show: true, type: 'error', message: 'Failed to update wearable status.' });
+      setSnackbar({ show: true, type: 'error', message: 'Failed to update garment status.' });
     } finally {
       setIsUpdatingStatus(false);
     }
   };
 
+  const resolvedImgSrc = sanitizeImageUrl(newImagePreview || outfitImage || currOutfit?.image_url);
+
   return (
-    <div className="min-h-screen bg-[#fafafa] dark:bg-[#0c0c0e] text-zinc-900 dark:text-zinc-100 font-sans flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0B0D] text-[#1D1D1F] dark:text-[#F5F5F7] font-sans flex flex-col justify-between transition-colors duration-200">
       <Snackbar
         show={snackbar.show}
         type={snackbar.type}
@@ -190,76 +229,71 @@ function SOutfit() {
         <Navbar />
 
         <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 flex flex-col gap-6">
-          {/* Back Navigation Button */}
-          <ScrollReveal y={12} duration={0.35}>
+          <ScrollReveal y={10} duration={0.3}>
             <button
               type="button"
               onClick={() => navigate('/outfits')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:text-violet-600 dark:hover:text-violet-300 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 transition-all cursor-pointer w-fit select-none active:scale-95 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7] bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] transition-all cursor-pointer w-fit select-none active:scale-[0.98] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
             >
-              <i className="fa-solid fa-arrow-left text-xs text-violet-500" />
-              <span>Back to Wardrobe</span>
+              <ArrowLeft className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+              <span>Back to Outfits</span>
             </button>
           </ScrollReveal>
 
-          {/* Loading / Content / Empty State */}
           {pending ? (
             <div className="py-24 flex flex-col items-center justify-center gap-3">
-              <Spinner size="lg" color="text-violet-600 dark:text-violet-400" label="Loading outfit details..." />
+              <Spinner size="lg" label="Loading outfit..." />
             </div>
           ) : currOutfit ? (
-            <ScrollReveal y={16} duration={0.45}>
-              <div className="rounded-3xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161619] overflow-hidden shadow-sm flex flex-col md:flex-row">
-                {/* Left: Image Showcase */}
-                <div className="relative md:w-1/2 min-h-[340px] bg-zinc-100 dark:bg-zinc-900 overflow-hidden group">
-                  <img
-                    className="w-full h-full min-h-[340px] max-h-[520px] object-cover transition-transform duration-500"
-                    src={newImagePreview || outfitImage || currOutfit.image_url}
-                    alt={outfitBody || 'Outfit'}
-                    loading="lazy"
-                    decoding="async"
-                  />
+            <ScrollReveal y={14} duration={0.4}>
+              <div className="rounded-3xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161618] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col md:flex-row">
+                {/* Image Showcase */}
+                <div className="relative md:w-1/2 min-h-[340px] bg-zinc-100 dark:bg-zinc-900 overflow-hidden">
+                  {resolvedImgSrc ? (
+                    <img
+                      className="w-full h-full min-h-[340px] max-h-[540px] object-cover"
+                      src={resolvedImgSrc}
+                      alt={outfitBody || 'Outfit'}
+                      decoding="async"
+                    />
+                  ) : null}
 
-                  {/* Gradient Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20 pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/15 pointer-events-none" />
 
-                  {/* Hidden File Input */}
                   <input
                     ref={imageInputRef}
                     onChange={handleImageFileSelect}
                     type="file"
-                    accept="image/*"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
                     id="outfit-image-change"
                     className="hidden"
                     disabled={isUpdatingImage}
                   />
 
-                  {/* Edit Image Action Button with Pastel Accent */}
                   {!newOutfitImage ? (
                     <label
                       htmlFor="outfit-image-change"
-                      className="absolute top-4 right-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-white bg-black/50 hover:bg-black/70 border border-white/20 backdrop-blur-md cursor-pointer transition-all shadow-sm active:scale-95"
-                      title="Change photo"
+                      className="absolute top-4 right-4 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-white bg-black/55 hover:bg-black/75 border border-white/20 backdrop-blur-md cursor-pointer transition-all active:scale-[0.98]"
                     >
-                      <i className="fa-solid fa-camera text-xs text-violet-300" />
+                      <Camera className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
                       <span>Update Photo</span>
                     </label>
                   ) : (
-                    <div className="absolute bottom-4 left-4 right-4 p-3 rounded-2xl bg-zinc-900/90 dark:bg-black/90 backdrop-blur-xl border border-white/20 flex items-center justify-between gap-2 shadow-xl">
+                    <div className="absolute bottom-4 left-4 right-4 p-3 rounded-2xl bg-[#1C1C1E]/95 backdrop-blur-xl border border-white/15 flex items-center justify-between gap-2 shadow-xl">
                       <span className="text-xs text-white font-medium truncate">
-                        Confirm photo update?
+                        Use this photo?
                       </span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           disabled={isUpdatingImage}
                           onClick={handleOutfitImageUpdation}
-                          className="px-3.5 py-1 rounded-full text-xs font-medium text-white bg-violet-600 hover:bg-violet-700 shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                          className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#1D1D1F] bg-white hover:bg-zinc-100 disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                         >
                           {isUpdatingImage ? (
                             <Spinner size="xs" color="currentColor" />
                           ) : (
-                            <i className="fa-solid fa-check text-[10px]" />
+                            <Check className="w-3 h-3 stroke-[2.25]" aria-hidden="true" />
                           )}
                           <span>Save</span>
                         </button>
@@ -267,7 +301,7 @@ function SOutfit() {
                           type="button"
                           disabled={isUpdatingImage}
                           onClick={handleCancelNewImage}
-                          className="px-3 py-1 rounded-full text-xs font-medium text-zinc-400 hover:text-white bg-white/10 hover:bg-white/20 cursor-pointer disabled:opacity-50"
+                          className="px-3 py-1.5 rounded-full text-xs font-medium text-zinc-300 hover:text-white bg-white/10 hover:bg-white/20 cursor-pointer disabled:opacity-50"
                         >
                           Cancel
                         </button>
@@ -276,106 +310,84 @@ function SOutfit() {
                   )}
                 </div>
 
-                {/* Right: Outfit Information & Controls */}
+                {/* Details & Controls */}
                 <div className="p-6 sm:p-8 md:w-1/2 flex flex-col justify-between gap-6">
                   <div className="flex flex-col gap-5">
-                    {/* Title & Edit Row */}
                     <div className="flex items-start justify-between gap-3">
                       {!inEditMode ? (
                         <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100 truncate">
+                          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight truncate">
                             {outfitBody || 'Untitled Outfit'}
                           </h1>
                           <button
                             type="button"
+                            aria-label="Edit notes"
                             onClick={() => {
                               setNewOutfitBody(outfitBody);
                               setEditMode(true);
                             }}
-                            className="p-1.5 rounded-full text-zinc-400 hover:text-violet-600 dark:hover:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/30 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-full text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
                             title="Edit notes"
                           >
-                            <i className="fa-solid fa-pen text-xs" />
+                            <Pencil className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
                           </button>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-2 flex-1">
+                        <div className="flex-1 flex flex-col gap-2.5">
                           <input
                             type="text"
+                            aria-label="Edit outfit description"
                             value={newOutfitBody}
                             onChange={(e) => setNewOutfitBody(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleOutfitBodyUpdation();
+                              if (e.key === 'Escape') setEditMode(false);
+                            }}
                             disabled={isUpdatingBody}
-                            placeholder="Describe your outfit..."
-                            className="flex-1 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 px-3.5 py-2 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 outline-none focus:border-violet-400 dark:focus:border-violet-500"
+                            className="w-full rounded-xl bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.08] px-3.5 py-2 text-sm outline-none focus:border-[#0071E3]"
                             autoFocus
                           />
-                          <button
-                            type="button"
-                            disabled={isUpdatingBody}
-                            onClick={handleOutfitBodyUpdation}
-                            className="px-3.5 py-2 rounded-xl text-xs font-medium text-white bg-violet-600 hover:bg-violet-700 shadow-sm disabled:opacity-50 cursor-pointer flex items-center gap-1"
-                          >
-                            {isUpdatingBody ? <Spinner size="xs" color="currentColor" /> : 'Save'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isUpdatingBody}
-                            onClick={() => setEditMode(false)}
-                            className="px-2.5 py-2 rounded-xl text-xs text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 bg-zinc-100 dark:bg-zinc-800 cursor-pointer"
-                          >
-                            ✕
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isUpdatingBody}
+                              onClick={handleOutfitBodyUpdation}
+                              className="px-4 py-1.5 rounded-full text-xs font-medium bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F] cursor-pointer disabled:opacity-50"
+                            >
+                              {isUpdatingBody ? 'Saving...' : 'Save'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isUpdatingBody}
+                              onClick={() => setEditMode(false)}
+                              className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
                         </div>
                       )}
-
-                      {/* Favorite Button with Coral / Rose Pastel Accent */}
-                      <button
-                        type="button"
-                        onClick={handleToggleFavorite}
-                        className="w-9 h-9 rounded-full bg-rose-50/70 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 border border-rose-200/80 dark:border-rose-800/50 flex items-center justify-center transition-all cursor-pointer select-none active:scale-95 flex-shrink-0"
-                        title={like ? 'Favorited' : 'Add to favorites'}
-                      >
-                        {like ? (
-                          <i className="fa-solid fa-heart text-rose-500 text-sm shadow-sm" />
-                        ) : (
-                          <i className="fa-regular fa-heart text-rose-400 dark:text-rose-400 hover:text-rose-600 text-sm" />
-                        )}
-                      </button>
                     </div>
 
-                    {/* Wearable / Laundry Status Card with Pastel Tints */}
-                    <div
-                      className={`rounded-2xl p-4 border flex items-center justify-between gap-3 ${
-                        wearable
-                          ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-800/40'
-                          : 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/40'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            wearable ? 'bg-emerald-500' : 'bg-amber-500'
+                    {/* Readiness Status */}
+                    <div className="rounded-2xl p-4 bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                            wearable
+                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                           }`}
-                        />
-                        <div className="flex flex-col">
-                          <span
-                            className={`text-xs sm:text-sm font-semibold ${
-                              wearable
-                                ? 'text-emerald-900 dark:text-emerald-200'
-                                : 'text-amber-900 dark:text-amber-200'
-                            }`}
-                          >
-                            {wearable ? 'Clean & Ready to Wear' : 'Needs Laundry'}
-                          </span>
-                          <span
-                            className={`text-xs ${
-                              wearable
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-amber-700 dark:text-amber-400'
-                            }`}
-                          >
-                            {wearable ? 'Available in your rotation' : 'Marked as dirty'}
-                          </span>
+                        >
+                          <Sparkles className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold">
+                            {wearable ? 'Clean & Ready' : 'In Laundry'}
+                          </p>
+                          <p className="text-[11px] text-[#6E6E73] dark:text-[#A1A1A6]">
+                            {wearable ? 'Available for daily rotation' : 'Needs washing before next wear'}
+                          </p>
                         </div>
                       </div>
 
@@ -383,65 +395,45 @@ function SOutfit() {
                         type="button"
                         disabled={isUpdatingStatus}
                         onClick={handleToggleWearable}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer active:scale-95 disabled:opacity-50 select-none shadow-sm ${
-                          wearable
-                            ? 'text-amber-800 dark:text-amber-200 bg-white hover:bg-amber-50 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 border-amber-300 dark:border-amber-700'
-                            : 'text-emerald-800 dark:text-emerald-200 bg-white hover:bg-emerald-50 dark:bg-emerald-900/40 dark:hover:bg-emerald-900/60 border-emerald-300 dark:border-emerald-700'
-                        }`}
+                        className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white dark:bg-[#2C2C2E] border border-black/[0.08] dark:border-white/[0.1] hover:bg-zinc-100 dark:hover:bg-[#3A3A3C] transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        {isUpdatingStatus ? (
-                          <Spinner size="xs" color="currentColor" />
-                        ) : wearable ? (
-                          'Mark Dirty'
-                        ) : (
-                          'Mark Clean'
-                        )}
+                        {isUpdatingStatus ? 'Updating...' : wearable ? 'Mark Dirty' : 'Mark Clean'}
                       </button>
                     </div>
                   </div>
 
-                  {/* Metadata Timestamps */}
-                  <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 flex flex-col gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-                    <div className="flex items-center justify-between">
-                      <span>Created</span>
-                      <span className="text-zinc-700 dark:text-zinc-300">
-                        {currOutfit?.created_at
-                          ? new Date(currOutfit.created_at).toLocaleString('en-US', {
-                              dateStyle: 'medium',
-                              timeStyle: 'short',
-                            })
-                          : '—'}
-                      </span>
-                    </div>
-                    {currOutfit?.updated_at && (
-                      <div className="flex items-center justify-between">
-                        <span>Last Updated</span>
-                        <span className="text-zinc-700 dark:text-zinc-300">
-                          {new Date(currOutfit.updated_at).toLocaleString('en-US', {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          })}
-                        </span>
-                      </div>
-                    )}
+                  {/* Favorite Action */}
+                  <div className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
+                    <span className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
+                      {like ? 'Saved in Favorites' : 'Save to Favorites'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleToggleFavorite}
+                      className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-medium border transition-all cursor-pointer active:scale-[0.98] ${
+                        like
+                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25'
+                          : 'bg-[#F5F5F7] dark:bg-[#232326] text-[#1D1D1F] dark:text-[#F5F5F7] border-black/[0.06] dark:border-white/[0.08]'
+                      }`}
+                    >
+                      <Heart
+                        className={`w-4 h-4 stroke-[1.75] ${like ? 'fill-rose-500 text-rose-500' : ''}`}
+                        aria-hidden="true"
+                      />
+                      <span>{like ? 'Favorited' : 'Favorite'}</span>
+                    </button>
                   </div>
                 </div>
               </div>
             </ScrollReveal>
           ) : (
-            <div className="rounded-2xl p-12 bg-white dark:bg-[#161619] border border-black/[0.06] dark:border-white/[0.08] flex flex-col items-center justify-center text-center gap-3">
-              <i className="fa-solid fa-shirt text-3xl text-zinc-300 dark:text-zinc-700" />
-              <p className="text-sm sm:text-base font-medium text-zinc-700 dark:text-zinc-300">
-                {emptyMessage || 'Outfit not found'}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate('/outfits')}
-                className="mt-2 px-5 py-2 rounded-full text-xs sm:text-sm font-medium text-white bg-violet-600 hover:bg-violet-700 shadow-sm shadow-violet-500/25 transition-all cursor-pointer"
-              >
-                Back to Outfits
-              </button>
-            </div>
+            <EmptyState
+              icon={Shirt}
+              title="Outfit not found"
+              description={emptyMessage || 'This outfit may have been removed.'}
+              actionLabel="Back to Outfits"
+              onAction={() => navigate('/outfits')}
+            />
           )}
         </main>
       </div>

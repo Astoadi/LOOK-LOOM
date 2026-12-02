@@ -1,11 +1,25 @@
 import React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import {
+  Search,
+  X,
+  Plus,
+  Heart,
+  Trash2,
+  Check,
+  Shirt,
+  Layers,
+} from 'lucide-react';
 import Auth_Guard from '../utils/auth_guard';
 import Navbar from '../components/navbar';
 import Footer from '../components/footer';
 import Snackbar from '../components/snackbar';
 import Spinner from '../components/spinner';
+import OutfitImage from '../components/OutfitImage.jsx';
+import SegmentedControl from '../components/SegmentedControl.jsx';
+import EmptyState from '../components/EmptyState.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { ScrollReveal } from '../components/motion/index.jsx';
 import { useDebounce } from '../hooks/useDebounce';
 import {
@@ -16,29 +30,6 @@ import {
   change_favorite_status,
 } from '../redux/actions/outfits';
 import { create_category } from '../redux/actions/dress';
-
-function LazyOutfitImage({ src, alt, onClick }) {
-  const [loaded, setLoaded] = React.useState(false);
-
-  return (
-    <div className="relative h-full w-full overflow-hidden bg-zinc-100 dark:bg-zinc-900">
-      {!loaded && (
-        <div className="absolute inset-0 bg-gradient-to-r from-violet-100/40 via-zinc-100 to-violet-100/40 dark:from-violet-950/20 dark:via-zinc-800/40 dark:to-violet-950/20 animate-pulse" />
-      )}
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        decoding="async"
-        onLoad={() => setLoaded(true)}
-        onClick={onClick}
-        className={`h-full w-full object-cover group-hover:scale-105 transition-all duration-500 cursor-pointer ${
-          loaded ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.98]'
-        }`}
-      />
-    </div>
-  );
-}
 
 function Outfits() {
   const dispatch = useDispatch();
@@ -62,13 +53,16 @@ function Outfits() {
   const [outfitIds, setOutfitIds] = React.useState([]);
   const [isCreatingDress, setIsCreatingDress] = React.useState(false);
 
+  const [confirmDeleteId, setConfirmDeleteId] = React.useState(null);
   const [deletingId, setDeletingId] = React.useState(null);
   const [togglingFavId, setTogglingFavId] = React.useState(null);
   const [snackbar, setSnackbar] = React.useState({ show: false, type: 'success', message: '' });
 
-  const closeSnackbar = () => setSnackbar((prev) => ({ ...prev, show: false }));
+  const closeSnackbar = React.useCallback(
+    () => setSnackbar((prev) => ({ ...prev, show: false })),
+    []
+  );
 
-  // Initial Fetch
   React.useEffect(() => {
     const fetchOutfits = async () => {
       try {
@@ -76,7 +70,7 @@ function Outfits() {
         await dispatch(get_outfit());
         await dispatch(get_favorite_outfits());
       } catch (e) {
-        console.error('Error fetching outfits:', e);
+        if (import.meta?.env?.DEV) console.error('Error fetching outfits:', e);
       } finally {
         setLoading(false);
       }
@@ -84,13 +78,11 @@ function Outfits() {
     fetchOutfits();
   }, [dispatch]);
 
-  // Sync Redux Outfits
   React.useEffect(() => {
     setUserOutfits(outfitSelector.user_outfits || []);
     setFavUserOutfits(outfitSelector.favorite_outfits || []);
   }, [outfitSelector.user_outfits, outfitSelector.favorite_outfits]);
 
-  // Tab Filtering & Empty State
   React.useEffect(() => {
     if (searchParams.trim()) return;
     if (outfitListTab === 'all') {
@@ -99,7 +91,7 @@ function Outfits() {
         setEmptyMessage('');
       } else {
         setDisplayOutfits([]);
-        setEmptyMessage(outfitSelector.message || 'No outfits yet.');
+        setEmptyMessage(outfitSelector.message || 'No outfits in your wardrobe yet.');
       }
     } else {
       if (favUserOutfits.length > 0) {
@@ -112,11 +104,8 @@ function Outfits() {
     }
   }, [outfitListTab, favUserOutfits, userOutfits, searchParams, outfitSelector.message]);
 
-  // Real-time Debounced Search Handler
   React.useEffect(() => {
-    if (!debouncedSearch.trim()) {
-      return;
-    }
+    if (!debouncedSearch.trim()) return;
 
     let isCurrent = true;
     const performSearch = async () => {
@@ -162,24 +151,26 @@ function Outfits() {
     try {
       setIsCreatingDress(true);
       closeSnackbar();
-      const res = await dispatch(create_category({ dressName: dressName.trim(), outfit_ids: outfitIds }));
+      const res = await dispatch(
+        create_category({ dressName: dressName.trim(), outfit_ids: outfitIds })
+      );
       const isSuccess = !res.error && (res.type?.endsWith('/fulfilled') ?? false);
 
       if (isSuccess) {
         setSnackbar({
           show: true,
           type: 'success',
-          message: res.payload?.message || 'Dress category created successfully.',
+          message: res.payload?.message || 'Collection created.',
         });
         setInCDMode(false);
         setOutfitIds([]);
         setDressName('');
-        setTimeout(() => navigate('/dresses'), 900);
+        setTimeout(() => navigate('/dresses'), 700);
       } else {
         setSnackbar({
           show: true,
           type: 'error',
-          message: res.payload?.message || 'Failed to create dress category.',
+          message: res.payload?.message || 'Failed to create collection.',
         });
       }
     } catch {
@@ -189,8 +180,9 @@ function Outfits() {
     }
   };
 
-  const handleDeleteOutfit = async (outfitId) => {
-    if (deletingId) return;
+  const handleConfirmDelete = async () => {
+    const outfitId = confirmDeleteId;
+    if (!outfitId || deletingId) return;
 
     try {
       setDeletingId(outfitId);
@@ -199,10 +191,11 @@ function Outfits() {
       const isSuccess = !res.error && (res.type?.endsWith('/fulfilled') ?? false);
 
       if (isSuccess) {
-        setSnackbar({ show: true, type: 'success', message: 'Outfit removed successfully.' });
+        setSnackbar({ show: true, type: 'success', message: 'Outfit removed.' });
         setUserOutfits((prev) => prev.filter((uo) => uo.outfit_id !== outfitId));
         setFavUserOutfits((prev) => prev.filter((uo) => uo.outfit_id !== outfitId));
         setDisplayOutfits((prev) => prev.filter((uo) => uo.outfit_id !== outfitId));
+        setConfirmDeleteId(null);
         await dispatch(get_outfit());
         await dispatch(get_favorite_outfits());
       } else {
@@ -238,14 +231,14 @@ function Outfits() {
         await dispatch(get_favorite_outfits());
       }
     } catch (e) {
-      console.error(e);
+      if (import.meta?.env?.DEV) console.error(e);
     } finally {
       setTogglingFavId(null);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#fafafa] dark:bg-[#0c0c0e] text-zinc-900 dark:text-zinc-100 font-sans flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0B0D] text-[#1D1D1F] dark:text-[#F5F5F7] font-sans flex flex-col justify-between transition-colors duration-200">
       <Snackbar
         show={snackbar.show}
         type={snackbar.type}
@@ -253,268 +246,274 @@ function Outfits() {
         onClose={closeSnackbar}
       />
 
+      <ConfirmDialog
+        open={Boolean(confirmDeleteId)}
+        title="Delete Outfit?"
+        description="This will permanently remove this outfit from your wardrobe."
+        confirmLabel="Delete"
+        loading={Boolean(deletingId)}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDeleteId(null)}
+      />
+
       <div>
         <Navbar />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col gap-6 sm:gap-8">
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col gap-6">
           {/* Header & Search */}
-          <ScrollReveal y={12} duration={0.4}>
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-1">
+          <ScrollReveal y={10} duration={0.35}>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300 bg-violet-100/80 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800/60 mb-2">
-                  <i className="fa-solid fa-shirt text-[10px]" />
-                  <span>Wardrobe Collection</span>
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                  Wardrobe Outfits
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6E6E73] dark:text-[#A1A1A6]">
+                  Wardrobe
+                </span>
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-1">
+                  Outfits
                 </h1>
-                <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                  Browse, filter, and organize your personal look collection.
+                <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#A1A1A6] mt-1">
+                  Browse, favorite, and group garments into collections.
                 </p>
               </div>
 
-              {/* Debounced Search Bar with Pastel Accent */}
               <div className="relative w-full md:w-72 sm:w-80">
-                <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-zinc-400 dark:text-zinc-500" />
+                <Search
+                  className="w-3.5 h-3.5 stroke-[1.75] absolute left-3.5 top-1/2 -translate-y-1/2 text-[#86868B] pointer-events-none"
+                  aria-hidden="true"
+                />
                 <input
                   type="text"
+                  aria-label="Search outfits"
                   value={searchParams}
                   onChange={(e) => setSearchParams(e.target.value)}
-                  placeholder="Search by outfit name..."
-                  className="w-full pl-9 pr-8 py-2 rounded-full bg-white dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 outline-none focus:border-violet-400 dark:focus:border-violet-500 focus:ring-2 focus:ring-violet-400/10 transition-all"
+                  placeholder="Search outfits..."
+                  className="w-full pl-9 pr-8 py-2 rounded-full bg-white dark:bg-[#161618] border border-black/[0.08] dark:border-white/[0.08] text-xs sm:text-sm text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] outline-none focus:border-[#0071E3] focus:ring-2 focus:ring-[#0071E3]/15 transition-all"
                 />
                 {isSearching ? (
                   <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                    <Spinner size="xs" color="text-violet-600 dark:text-violet-400" />
+                    <Spinner size="xs" />
                   </span>
                 ) : searchParams ? (
                   <button
                     type="button"
+                    aria-label="Clear search"
                     onClick={handleClearSearch}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 p-1 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] p-1 cursor-pointer"
                   >
-                    <i className="fa-solid fa-xmark" />
+                    <X className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
                   </button>
                 ) : null}
               </div>
             </div>
           </ScrollReveal>
 
-          {/* Segmented Filter Bar with Contrast Active State */}
-          <ScrollReveal y={12} delay={0.05} duration={0.4}>
-            <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-2xl bg-white dark:bg-[#161619] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-              {/* Segmented Switcher */}
-              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-zinc-100 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-zinc-800">
-                <button
-                  type="button"
-                  onClick={() => setOutfitListTab('all')}
-                  className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all duration-150 cursor-pointer select-none ${
-                    outfitListTab === 'all'
-                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-500/25'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-violet-600 dark:hover:text-violet-300'
-                  }`}
-                >
-                  All Outfits ({userOutfits.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOutfitListTab('fav')}
-                  className={`px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all duration-150 cursor-pointer select-none ${
-                    outfitListTab === 'fav'
-                      ? 'bg-violet-600 text-white shadow-sm shadow-violet-500/25'
-                      : 'text-zinc-600 dark:text-zinc-400 hover:text-violet-600 dark:hover:text-violet-300'
-                  }`}
-                >
-                  Favorites ({favUserOutfits.length})
-                </button>
-              </div>
+          {/* Controls Bar */}
+          <ScrollReveal y={10} delay={0.04} duration={0.35}>
+            <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-2xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <SegmentedControl
+                value={outfitListTab}
+                onChange={(val) => {
+                  setOutfitListTab(val);
+                  if (searchParams) setSearchParams('');
+                }}
+                options={[
+                  { value: 'all', label: 'All Outfits', count: userOutfits.length },
+                  { value: 'favorites', label: 'Favorites', count: favUserOutfits.length },
+                ]}
+              />
 
-              {/* Mode Toggle Button with Pastel Accent */}
-              <div className="flex items-center gap-2">
-                {!inCDMode ? (
-                  <button
-                    type="button"
-                    onClick={() => setInCDMode(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium text-amber-700 dark:text-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/50 transition-all cursor-pointer active:scale-95 shadow-sm"
-                  >
-                    <i className="fa-solid fa-layer-group text-xs text-amber-500" />
-                    <span>Create Dress</span>
-                  </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInCDMode((prev) => !prev);
+                  if (inCDMode) {
+                    setOutfitIds([]);
+                    setDressName('');
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer select-none active:scale-[0.98] ${
+                  inCDMode
+                    ? 'bg-zinc-200 dark:bg-zinc-800 text-[#1D1D1F] dark:text-[#F5F5F7]'
+                    : 'bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white'
+                }`}
+              >
+                {inCDMode ? (
+                  <>
+                    <X className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
+                    <span>Cancel Selection</span>
+                  </>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInCDMode(false);
-                      setOutfitIds([]);
-                      setDressName('');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium text-rose-700 dark:text-rose-300 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-950/50 border border-rose-200 dark:border-rose-900/40 transition-all cursor-pointer"
-                  >
-                    <i className="fa-solid fa-xmark text-xs" />
-                    <span>Exit Selection</span>
-                  </button>
+                  <>
+                    <Layers className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                    <span>New Collection</span>
+                  </>
                 )}
-              </div>
+              </button>
             </div>
           </ScrollReveal>
 
-          {/* Create Dress Drawer Banner with Pastel Amber Tint */}
+          {/* Collection Creation Bar */}
           {inCDMode && (
-            <ScrollReveal y={12} duration={0.35}>
-              <div className="rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-amber-500/[0.08] via-amber-500/[0.04] to-transparent dark:from-amber-500/[0.12] dark:via-amber-500/[0.06] dark:to-transparent border border-amber-200 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                    {outfitIds.length} Selected
-                  </span>
+            <ScrollReveal y={8} duration={0.25}>
+              <div className="rounded-2xl p-4 sm:p-5 bg-white dark:bg-[#161618] border border-black/[0.08] dark:border-white/[0.1] shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div className="flex-1">
                   <input
                     type="text"
-                    disabled={isCreatingDress}
-                    placeholder="Enter dress category name..."
+                    aria-label="Collection name"
                     value={dressName}
                     onChange={(e) => setDressName(e.target.value)}
-                    className="flex-1 max-w-sm rounded-xl bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-800 px-3.5 py-2 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 outline-none focus:border-amber-400 dark:focus:border-amber-500 transition-colors disabled:opacity-50"
+                    placeholder="Collection name (e.g., Summer Linen, Workwear)..."
+                    className="w-full rounded-xl bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.08] px-3.5 py-2 text-xs sm:text-sm text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] outline-none focus:border-[#0071E3]"
                   />
                 </div>
-
-                <button
-                  type="button"
-                  disabled={!dressName.trim() || outfitIds.length === 0 || isCreatingDress}
-                  onClick={handleDressCreation}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2 rounded-full text-xs sm:text-sm font-medium text-white bg-amber-600 hover:bg-amber-700 shadow-sm shadow-amber-500/25 active:scale-95 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed select-none"
-                >
-                  {isCreatingDress ? (
-                    <>
-                      <Spinner size="xs" color="currentColor" />
-                      <span>Creating Category...</span>
-                    </>
-                  ) : (
-                    <>
-                      <i className="fa-solid fa-check text-xs" />
-                      <span>Confirm Category</span>
-                    </>
-                  )}
-                </button>
+                <div className="flex items-center justify-between sm:justify-end gap-3">
+                  <span className="text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
+                    {outfitIds.length} selected
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!dressName.trim() || outfitIds.length === 0 || isCreatingDress}
+                    onClick={handleDressCreation}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full text-xs sm:text-sm font-medium bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                  >
+                    {isCreatingDress ? (
+                      <>
+                        <Spinner size="xs" color="currentColor" />
+                        <span>Creating...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
+                        <span>Create Collection</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </ScrollReveal>
           )}
 
-          {/* Outfits Grid or Loading/Empty State */}
-          {loading || isSearching ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-3">
-              <Spinner size="lg" color="text-violet-600 dark:text-violet-400" label="Curating wardrobe..." />
+          {/* Outfits Grid */}
+          {loading ? (
+            <div className="py-24 flex flex-col items-center justify-center gap-3">
+              <Spinner size="lg" label="Loading wardrobe..." />
             </div>
           ) : displayOutfits.length > 0 ? (
-            <div className="grid gap-5 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {displayOutfits.map((outfit, index) => {
-                const isSelected = outfitIds.includes(outfit.outfit_id);
-                const isDeleting = deletingId === outfit.outfit_id;
-                const isTogglingFav = togglingFavId === outfit.outfit_id;
-                const staggerDelay = Math.min((index % 4) * 0.05, 0.2);
+            <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {displayOutfits.map((uo, index) => {
+                const isSelected = outfitIds.includes(uo.outfit_id);
+                const isTogglingFav = togglingFavId === uo.outfit_id;
+                const staggerDelay = Math.min((index % 4) * 0.04, 0.16);
 
                 return (
-                  <ScrollReveal key={outfit.outfit_id} y={16} delay={staggerDelay} amount={0.1} duration={0.4}>
+                  <ScrollReveal
+                    key={uo.outfit_id}
+                    y={12}
+                    delay={staggerDelay}
+                    amount={0.08}
+                    duration={0.35}
+                    className="h-full"
+                  >
                     <div
-                      className={`group rounded-2xl border bg-white dark:bg-[#161619] overflow-hidden transition-all duration-200 flex flex-col justify-between ${
+                      onClick={() => {
+                        if (inCDMode) handleCheckboxChange(uo.outfit_id);
+                      }}
+                      className={`h-full group rounded-3xl border bg-white dark:bg-[#161618] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 flex flex-col ${
+                        inCDMode ? 'cursor-pointer' : ''
+                      } ${
                         isSelected
-                          ? 'border-violet-500 ring-2 ring-violet-500/20 bg-violet-50/20 dark:bg-violet-950/20'
-                          : 'border-black/[0.06] dark:border-white/[0.08] hover:border-violet-200 dark:hover:border-violet-800 shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none'
+                          ? 'border-[#0071E3] ring-2 ring-[#0071E3]/25'
+                          : 'border-black/[0.06] dark:border-white/[0.08] hover:border-black/[0.15] dark:hover:border-white/[0.16]'
                       }`}
                     >
-                      {/* Image Container with Progressive Lazy Loading */}
-                      <div className="relative h-64 w-full overflow-hidden bg-zinc-100 dark:bg-zinc-900">
-                        <LazyOutfitImage
-                          src={outfit.image_url}
-                          alt={outfit.body || 'Outfit'}
+                      <div className="relative aspect-[4/5] w-full overflow-hidden">
+                        <OutfitImage
+                          src={uo.image_url}
+                          alt={uo.body || 'Outfit'}
                           onClick={() => {
-                            if (inCDMode) {
-                              handleCheckboxChange(outfit.outfit_id);
-                            } else {
-                              navigate(`/outfits/${outfit.outfit_id}`);
-                            }
+                            if (!inCDMode) navigate(`/outfits/${uo.outfit_id}`);
                           }}
                         />
 
-                        {/* Top Gradient Overlay */}
-                        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/20 pointer-events-none" />
-
-                        {/* Selection Checkbox (In CD Mode) */}
-                        {inCDMode && (
-                          <button
-                            type="button"
-                            onClick={() => handleCheckboxChange(outfit.outfit_id)}
-                            className={`absolute top-3 left-3 w-6 h-6 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-sm ${
-                              isSelected
-                                ? 'bg-violet-600 text-white border border-white/60'
-                                : 'bg-black/40 border border-white/40 text-transparent hover:border-white/70'
+                        {/* Status Pill */}
+                        <div className="absolute top-3 left-3 pointer-events-none">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium backdrop-blur-md border ${
+                              uo.is_active
+                                ? 'bg-white/85 dark:bg-black/65 text-[#1D1D1F] dark:text-[#F5F5F7] border-black/[0.08] dark:border-white/[0.12]'
+                                : 'bg-amber-500/90 text-white border-amber-400/40'
                             }`}
                           >
-                            <i className="fa-solid fa-check text-[10px]" />
-                          </button>
-                        )}
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                uo.is_active ? 'bg-emerald-500' : 'bg-white'
+                              }`}
+                            />
+                            <span>{uo.is_active ? 'Clean' : 'Laundry'}</span>
+                          </span>
+                        </div>
 
-                        {/* Favorite Button with Coral / Rose Pastel Accent */}
-                        <button
-                          type="button"
-                          disabled={isTogglingFav}
-                          onClick={() => handleToggleFavorite(outfit)}
-                          className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 backdrop-blur-md border border-white/15 flex items-center justify-center hover:scale-105 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                          title={outfit.is_favorite ? 'Favorited' : 'Add to favorites'}
-                        >
-                          {isTogglingFav ? (
-                            <Spinner size="xs" color="text-rose-400" />
-                          ) : outfit.is_favorite ? (
-                            <i className="fa-solid fa-heart text-rose-500 text-xs shadow-sm" />
-                          ) : (
-                            <i className="fa-regular fa-heart text-white/80 hover:text-white text-xs" />
-                          )}
-                        </button>
+                        {/* Selection Indicator or Quick Actions */}
+                        {inCDMode ? (
+                          <div
+                            className={`absolute top-3 right-3 w-6 h-6 rounded-full flex items-center justify-center border transition-all ${
+                              isSelected
+                                ? 'bg-[#0071E3] border-[#0071E3] text-white'
+                                : 'bg-black/35 border-white/60 text-transparent backdrop-blur-md'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+                          </div>
+                        ) : (
+                          <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isTogglingFav}
+                              aria-label={uo.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleFavorite(uo);
+                              }}
+                              className="w-8 h-8 rounded-full bg-white/85 dark:bg-black/60 backdrop-blur-md border border-black/[0.08] dark:border-white/[0.12] flex items-center justify-center text-[#1D1D1F] dark:text-[#F5F5F7] hover:scale-105 transition-transform cursor-pointer"
+                            >
+                              {isTogglingFav ? (
+                                <Spinner size="xs" />
+                              ) : (
+                                <Heart
+                                  className={`w-3.5 h-3.5 stroke-[1.75] ${
+                                    uo.is_favorite ? 'fill-rose-500 text-rose-500' : ''
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              aria-label="Delete outfit"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteId(uo.outfit_id);
+                              }}
+                              className="w-8 h-8 rounded-full bg-white/85 dark:bg-black/60 backdrop-blur-md border border-black/[0.08] dark:border-white/[0.12] flex items-center justify-center text-[#6E6E73] hover:text-rose-600 dark:text-[#A1A1A6] dark:hover:text-rose-400 hover:scale-105 transition-all cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
                       </div>
 
-                      {/* Card Body */}
-                      <div className="p-4 flex flex-col gap-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3
-                            onClick={() => navigate(`/outfits/${outfit.outfit_id}`)}
-                            className="font-medium text-sm sm:text-base text-zinc-900 dark:text-zinc-100 hover:text-violet-600 dark:hover:text-violet-300 transition-colors cursor-pointer truncate flex-1"
-                            title={outfit.body}
-                          >
-                            {outfit.body || 'Untitled Look'}
-                          </h3>
-
-                          {/* Delete Button */}
-                          <button
-                            type="button"
-                            disabled={isDeleting}
-                            onClick={() => handleDeleteOutfit(outfit.outfit_id)}
-                            className="text-zinc-400 hover:text-rose-500 dark:hover:text-rose-400 p-1 rounded-full hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer disabled:opacity-40"
-                            title="Remove outfit"
-                          >
-                            {isDeleting ? (
-                              <Spinner size="xs" color="text-rose-500" />
-                            ) : (
-                              <i className="fa-solid fa-trash-can text-xs" />
-                            )}
-                          </button>
-                        </div>
-
-                        {/* Metadata Footer with Contrast Violet Accent */}
-                        <div className="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
-                          <span>
-                            {outfit.created_at
-                              ? new Date(outfit.created_at).toLocaleDateString('en-US', {
-                                  month: 'short',
-                                  day: 'numeric',
-                                })
-                              : 'Cataloged'}
-                          </span>
-                          <span
-                            onClick={() => navigate(`/outfits/${outfit.outfit_id}`)}
-                            className="text-violet-600 dark:text-violet-400 hover:underline cursor-pointer font-medium"
-                          >
-                            Inspect Look →
-                          </span>
-                        </div>
+                      <div className="p-4 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            if (inCDMode) return;
+                            e.stopPropagation();
+                            navigate(`/outfits/${uo.outfit_id}`);
+                          }}
+                          className="text-left text-xs sm:text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7] truncate hover:text-[#0071E3] dark:hover:text-[#2997FF] transition-colors cursor-pointer flex-1"
+                        >
+                          {uo.body || 'Untitled Outfit'}
+                        </button>
                       </div>
                     </div>
                   </ScrollReveal>
@@ -522,22 +521,13 @@ function Outfits() {
               })}
             </div>
           ) : (
-            <div className="rounded-3xl p-12 bg-white dark:bg-[#161619] border border-black/[0.06] dark:border-white/[0.08] flex flex-col items-center justify-center text-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-300 flex items-center justify-center text-xl">
-                <i className="fa-solid fa-shirt" />
-              </div>
-              <p className="text-sm sm:text-base font-medium text-zinc-700 dark:text-zinc-300">
-                {emptyMessage || 'No outfits found'}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate('/home')}
-                className="mt-2 inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs sm:text-sm font-medium text-white bg-violet-600 hover:bg-violet-700 shadow-sm shadow-violet-500/25 transition-all cursor-pointer"
-              >
-                <i className="fa-solid fa-plus text-xs" />
-                <span>Create an Outfit</span>
-              </button>
-            </div>
+            <EmptyState
+              icon={Shirt}
+              title={searchParams ? 'No matching outfits' : 'No outfits yet'}
+              description={emptyMessage || 'Add your first outfit from the Studio dashboard.'}
+              actionLabel={!searchParams && outfitListTab === 'all' ? 'Add Outfit' : undefined}
+              onAction={!searchParams && outfitListTab === 'all' ? () => navigate('/home') : undefined}
+            />
           )}
         </main>
       </div>

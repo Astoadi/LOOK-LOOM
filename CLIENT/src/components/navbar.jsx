@@ -1,16 +1,29 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import { useNavigate, useLocation } from 'react-router-dom';
+import {
+  LayoutGrid,
+  Shirt,
+  Layers,
+  Calendar,
+  Users,
+  User,
+  Sun,
+  Moon,
+  LogOut,
+  Menu,
+  X,
+} from 'lucide-react';
 import { logout } from '../redux/actions/auth_actions';
 import { useTheme } from '../context/ThemeContext.jsx';
 
 const NAV_ITEMS = [
-  { path: '/home', label: 'Dashboard', icon: 'fa-solid fa-table-cells-large' },
-  { path: '/outfits', label: 'Outfits', icon: 'fa-solid fa-shirt' },
-  { path: '/dresses', label: 'Dresses', icon: 'fa-solid fa-layer-group' },
-  { path: '/future_plans', label: 'Plans', icon: 'fa-regular fa-calendar' },
-  { path: '/connections', label: 'Friends', icon: 'fa-solid fa-user-group' },
-  { path: '/myProfile', label: 'Profile', icon: 'fa-regular fa-user' },
+  { path: '/home', label: 'Studio', icon: LayoutGrid },
+  { path: '/outfits', label: 'Outfits', icon: Shirt },
+  { path: '/dresses', label: 'Collections', icon: Layers },
+  { path: '/future_plans', label: 'Schedule', icon: Calendar },
+  { path: '/connections', label: 'People', icon: Users },
+  { path: '/myProfile', label: 'Profile', icon: User },
 ];
 
 export default function Navbar() {
@@ -19,6 +32,15 @@ export default function Navbar() {
   const dispatch = useDispatch();
   const { isDark, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const handleLogout = async () => {
     await dispatch(logout());
@@ -31,143 +53,152 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-white/80 dark:bg-[#0c0c0e]/80 border-b border-black/[0.06] dark:border-white/[0.07] transition-colors duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-        {/* Brand with Pastel Accent Badge */}
-        <div
+    <header className="sticky top-0 z-50 w-full backdrop-blur-2xl bg-[#F5F5F7]/80 dark:bg-[#0B0B0D]/80 border-b border-black/[0.06] dark:border-white/[0.08] transition-colors duration-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
+        {/* Brand */}
+        <button
+          type="button"
           onClick={() => handleNavClick('/home')}
-          className="flex items-center gap-2.5 cursor-pointer select-none group"
+          className="flex items-center gap-2.5 cursor-pointer select-none group rounded-xl py-1 pr-2"
         >
-          <div className="w-8 h-8 rounded-xl bg-violet-100 dark:bg-violet-950/60 border border-violet-200/80 dark:border-violet-800/60 text-violet-600 dark:text-violet-300 flex items-center justify-center text-xs font-bold transition-transform group-hover:scale-105 shadow-sm">
-            <i className="fa-solid fa-shirt" />
+          <div className="w-7 h-7 rounded-lg bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F] flex items-center justify-center transition-transform duration-150 group-hover:scale-105">
+            <Shirt className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
           </div>
-          <span className="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <span className="text-base font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
             LookLoom
           </span>
-        </div>
+        </button>
 
-        {/* Desktop Navigation Links with Contrast Active & Pastel Hover */}
-        <nav className="hidden md:flex items-center gap-1.5">
+        {/* Desktop Navigation */}
+        <nav aria-label="Primary" className="hidden md:flex items-center gap-1">
           {NAV_ITEMS.map((item) => {
             const isActive =
               item.path === '/home'
                 ? location.pathname === '/home'
                 : location.pathname.startsWith(item.path);
+            const Icon = item.icon;
 
             return (
               <button
                 key={item.path}
                 type="button"
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => handleNavClick(item.path)}
-                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium tracking-tight cursor-pointer transition-all duration-150 select-none ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium tracking-tight cursor-pointer transition-all duration-150 select-none ${
                   isActive
-                    ? 'bg-violet-600 text-white shadow-sm shadow-violet-500/25'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-violet-600 dark:hover:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/30'
+                    ? 'bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F] shadow-sm'
+                    : 'text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
                 }`}
               >
-                <i className={`${item.icon} text-xs opacity-90`} />
+                <Icon className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
                 <span>{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        {/* Right Actions: Theme Toggle, Logout, Mobile Menu Trigger */}
+        {/* Right Actions */}
         <div className="flex items-center gap-2">
-          {/* Theme Toggle Button with Pastel Accent */}
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="w-9 h-9 rounded-full flex items-center justify-center text-zinc-600 dark:text-zinc-400 hover:text-amber-500 dark:hover:text-amber-400 bg-zinc-100/80 hover:bg-amber-50 dark:bg-zinc-800/60 dark:hover:bg-amber-950/30 border border-zinc-200/80 dark:border-zinc-700/80 transition-colors cursor-pointer"
-            title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[#6E6E73] dark:text-[#A1A1A6] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] bg-white/80 dark:bg-[#1C1C1E]/80 border border-black/[0.06] dark:border-white/[0.08] transition-colors cursor-pointer"
+            title={isDark ? 'Light mode' : 'Dark mode'}
           >
             {isDark ? (
-              <i className="fa-solid fa-sun text-xs text-amber-400" />
+              <Sun className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
             ) : (
-              <i className="fa-solid fa-moon text-xs text-zinc-600" />
+              <Moon className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
             )}
           </button>
 
-          {/* Desktop Logout Button with Pastel Rose Accent */}
           <button
             type="button"
             onClick={handleLogout}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 bg-zinc-100/80 hover:bg-rose-50 dark:bg-zinc-800/60 dark:hover:bg-rose-950/30 border border-zinc-200/80 dark:border-zinc-700/80 transition-colors cursor-pointer select-none"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6] hover:text-rose-600 dark:hover:text-rose-400 bg-white/80 dark:bg-[#1C1C1E]/80 border border-black/[0.06] dark:border-white/[0.08] transition-colors cursor-pointer select-none"
             title="Sign out"
           >
-            <i className="fa-solid fa-arrow-right-from-bracket text-xs" />
-            <span>Logout</span>
+            <LogOut className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+            <span>Sign out</span>
           </button>
 
-          {/* Mobile Hamburger Button */}
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label="Toggle menu"
-            className="md:hidden w-9 h-9 rounded-full flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 transition-colors cursor-pointer"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={mobileMenuOpen}
+            className="md:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#1D1D1F] dark:text-[#F5F5F7] bg-white/80 dark:bg-[#1C1C1E]/80 border border-black/[0.06] dark:border-white/[0.08] transition-colors cursor-pointer"
           >
-            <i className={`fa-solid ${mobileMenuOpen ? 'fa-xmark' : 'fa-bars'} text-sm`} />
+            {mobileMenuOpen ? (
+              <X className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
+            ) : (
+              <Menu className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-black/[0.06] dark:border-white/[0.07] bg-white dark:bg-[#0c0c0e] px-4 pt-3 pb-5 shadow-lg flex flex-col gap-1 animate-in fade-in slide-in-from-top-2 duration-150">
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden border-t border-black/[0.06] dark:border-white/[0.08] bg-white/95 dark:bg-[#161618]/95 backdrop-blur-2xl px-4 pt-3 pb-5 shadow-xl flex flex-col gap-1"
+        >
           {NAV_ITEMS.map((item) => {
             const isActive =
               item.path === '/home'
                 ? location.pathname === '/home'
                 : location.pathname.startsWith(item.path);
+            const Icon = item.icon;
 
             return (
               <button
                 key={item.path}
                 type="button"
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => handleNavClick(item.path)}
                 className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium tracking-tight transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-violet-600 text-white shadow-sm'
-                    : 'text-zinc-700 dark:text-zinc-300 hover:bg-violet-50 dark:hover:bg-violet-950/30 hover:text-violet-600 dark:hover:text-violet-300'
+                    ? 'bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F]'
+                    : 'text-[#6E6E73] dark:text-[#A1A1A6] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7]'
                 }`}
               >
-                <i className={`${item.icon} text-sm w-5 text-center`} />
+                <Icon className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
                 <span>{item.label}</span>
               </button>
             );
           })}
 
-          <div className="pt-3 mt-2 border-t border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between">
-            <span className="text-xs text-zinc-500">Theme</span>
+          <div className="pt-3 mt-2 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={toggleTheme}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-[#1D1D1F] dark:text-[#F5F5F7] cursor-pointer"
             >
               {isDark ? (
                 <>
-                  <i className="fa-solid fa-sun text-xs text-amber-400" />
+                  <Sun className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Light Mode</span>
                 </>
               ) : (
                 <>
-                  <i className="fa-solid fa-moon text-xs text-zinc-600" />
+                  <Moon className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Dark Mode</span>
                 </>
               )}
             </button>
-          </div>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full mt-2 flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/40 cursor-pointer"
-          >
-            <i className="fa-solid fa-arrow-right-from-bracket text-xs" />
-            <span>Sign Out</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-400 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Sign out</span>
+            </button>
+          </div>
+        </nav>
       )}
     </header>
   );
