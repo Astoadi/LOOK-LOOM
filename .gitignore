@@ -2,6 +2,10 @@
 
 /BACKEND_SERVER/.env
 
+/BACKEND_SERVER/package-lock.json
+
 /CLIENT/node_modules
 
 /CLIENT/.env
+
+/CLIENT/package-lock.json
