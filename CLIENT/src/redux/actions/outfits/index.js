@@ -8,7 +8,7 @@ export const create_outfit=createAsyncThunk(
     async(outfit_data,thunkAPI)=>{
         try{
             const formData=new FormData();
-            formData.append("body",outfit_data.outfit_body);
+            formData.append("body",outfit_data.body ?? outfit_data.outfit_body);
             formData.append("outfit_image",outfit_data.outfit_image);
             const response=await client_server.post('/outfits/create_outfit',formData,{
                 headers:{

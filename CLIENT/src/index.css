@@ -4,31 +4,66 @@
 
 :root {
   color-scheme: light dark;
+  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ll-bg: #f7f4ee;
+  --ll-bg-subtle: #efe9df;
+  --ll-bg-deep: #e6decb;
+  --ll-surface: #fdfbf7;
+  --ll-ink: #1f1b16;
+  --ll-ink-secondary: #5e554a;
+  --ll-ink-muted: #686056;
+  --ll-accent: #b54720;
+  --ll-accent-hover: #9b3b19;
+  --ll-accent-ink: #fdfbf7;
+  --ll-border: rgba(31, 27, 22, 0.09);
+}
+
+html.dark {
+  --ll-bg: #161513;
+  --ll-bg-subtle: #262421;
+  --ll-bg-deep: #302d28;
+  --ll-surface: #1c1a18;
+  --ll-ink: #efe9de;
+  --ll-ink-secondary: #b3aca0;
+  --ll-ink-muted: #9d968b;
+  --ll-accent: #d97745;
+  --ll-accent-hover: #e38656;
+  --ll-accent-ink: #161513;
+  --ll-border: rgba(239, 233, 222, 0.1);
 }
 
 html {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
 body {
-  background-color: #F5F5F7;
-  color: #1D1D1F;
+  background-color: var(--ll-bg);
+  color: var(--ll-ink);
+  overflow-x: clip;
 }
 
-html.dark body {
-  background-color: #0B0B0D;
-  color: #F5F5F7;
+.font-display {
+  font-family: var(--font-serif);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 ::selection {
-  background-color: rgba(0, 113, 227, 0.18);
+  background-color: rgba(181, 71, 32, 0.18);
 }
 
 :focus-visible {
-  outline: 2px solid rgba(0, 113, 227, 0.65);
+  outline: 2px solid rgba(181, 71, 32, 0.85);
   outline-offset: 2px;
 }
 
@@ -43,10 +78,132 @@ html.dark body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(140, 140, 150, 0.25);
+  background: rgba(104, 96, 86, 0.32);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(140, 140, 150, 0.45);
+  background: rgba(104, 96, 86, 0.5);
+}
+
+/* Radial flood-fill theme transition */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Off-screen rendering optimization for large wardrobe grids */
+.card-auto-render {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 360px;
+}
+
+/* Tactile editorial surface */
+.atelier-card {
+  background-color: var(--ll-surface);
+  border: 1px solid var(--ll-border);
+  box-shadow:
+    0 1px 2px rgba(31, 27, 22, 0.04),
+    0 8px 24px -8px rgba(31, 27, 22, 0.06);
+}
+
+html.dark .atelier-card {
+  background-color: var(--ll-surface);
+  border: 1px solid var(--ll-border);
+  box-shadow:
+    inset 0 1px 0 rgba(239, 233, 222, 0.06),
+    0 12px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+.atelier-3d-stage {
+  perspective: 1400px;
+  transform-style: preserve-3d;
+}
+
+/* Tailored cuff primary button (Taste Skill 2.6) */
+.ts-button {
+  --ts-fill: var(--ll-accent);
+  --ts-label: var(--ll-accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  min-inline-size: 2.75rem;
+  padding: 0.68rem 1.35rem;
+  border: 0;
+  border-radius: 9999px;
+  color: var(--ts-label);
+  background-color: var(--ts-fill);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  touch-action: manipulation;
+  text-decoration: none;
+}
+
+.ts-button::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0;
+  background: var(--ts-fill);
+  border-radius: inherit;
+}
+
+.ts-button::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0;
+  border: 1.5px solid var(--ts-fill);
+  border-radius: inherit;
+  transform: scale(0.95);
+  opacity: 0;
+}
+
+.ts-button:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ts-button::before,
+  .ts-button::after {
+    transition: transform 230ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ts-button:not(:disabled, [aria-disabled="true"]):hover::before {
+    transform: scale(0.98);
+  }
+  .ts-button:not(:disabled, [aria-disabled="true"]):hover::after {
+    transform: scale(1.03, 1.14);
+    opacity: 1;
+  }
+}
+
+.ts-button:not(:disabled, [aria-disabled="true"]):active::before {
+  transition-duration: 90ms;
+  transform: scale(0.965);
+}
+
+.ts-button:not(:disabled, [aria-disabled="true"]):active::after {
+  transition-duration: 90ms;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-button::before,
+  .ts-button::after {
+    transition: none !important;
+  }
 }

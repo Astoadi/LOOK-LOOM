@@ -1,15 +1,7 @@
 import React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  ArrowLeft,
-  Layers,
-  CalendarCheck2,
-  X,
-  RefreshCw,
-  Check,
-  Shirt,
-} from 'lucide-react';
+import { ArrowLeft, Layers, CalendarCheck2, X, RefreshCw, Check, Shirt } from 'lucide-react';
 import Auth_Guard from '../utils/auth_guard';
 import Navbar from '../components/navbar';
 import Footer from '../components/footer';
@@ -116,11 +108,7 @@ function SDress() {
         make_plan({ outfit_category_id, plan_date: planDate, notes: planNote.trim() })
       );
       if (!res.error) {
-        setSnackbar({
-          show: true,
-          type: 'success',
-          message: 'Event scheduled.',
-        });
+        setSnackbar({ show: true, type: 'success', message: 'Event scheduled.' });
         setPlanDate('');
         setPlanNote('');
       } else {
@@ -144,27 +132,29 @@ function SDress() {
         await dispatch(remove_today_dress());
         setIsThisTodayDress(false);
         setHasGlobalTodayDress(false);
-        setSnackbar({ show: true, type: 'info', message: "Removed from today's look." });
+        setSnackbar({ show: true, type: 'info', message: "Removed from today’s rotation." });
       } else if (hasGlobalTodayDress) {
         await dispatch(update_today_dress({ outfit_category_id }));
         setIsThisTodayDress(true);
-        setSnackbar({ show: true, type: 'success', message: "Updated today's look." });
+        setSnackbar({ show: true, type: 'success', message: "Switched today’s rotation." });
       } else {
         await dispatch(set_today_dress({ outfit_category_id }));
         setIsThisTodayDress(true);
         setHasGlobalTodayDress(true);
-        setSnackbar({ show: true, type: 'success', message: "Set as today's look." });
+        setSnackbar({ show: true, type: 'success', message: "Set as today’s rotation." });
       }
       await dispatch(get_today_dress());
     } catch {
-      setSnackbar({ show: true, type: 'error', message: "Failed to update today's look." });
+      setSnackbar({ show: true, type: 'error', message: "Could not update today’s rotation." });
     } finally {
       setIsUpdatingToday(false);
     }
   };
 
+  const cleanOutfitsCount = outfits.filter((o) => o.is_active).length;
+
   return (
-    <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0B0D] text-[#1D1D1F] dark:text-[#F5F5F7] font-sans flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen bg-[#f7f4ee] dark:bg-[#161513] text-[#1f1b16] dark:text-[#efe9de] font-sans flex flex-col justify-between transition-colors duration-150">
       <Snackbar
         show={snackbar.show}
         type={snackbar.type}
@@ -175,108 +165,123 @@ function SDress() {
       <div>
         <Navbar />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col gap-6">
-          <ScrollReveal y={10} duration={0.3}>
-            <button
-              type="button"
-              onClick={() => navigate('/dresses')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7] bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] transition-all cursor-pointer w-fit select-none active:scale-[0.98] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
-              <span>Back to Collections</span>
-            </button>
-          </ScrollReveal>
+        <main id="main-content" tabIndex={-1} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6 outline-none">
+          <ScrollReveal y={8} duration={0.32} className="flex flex-col gap-6">
+            <div>
+              <button
+                type="button"
+                onClick={() => navigate('/dresses')}
+                className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium text-[#1f1b16] dark:text-[#efe9de] bg-[#fdfbf7] dark:bg-[#1c1a18] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] hover:bg-[#efe9df] dark:hover:bg-[#262421] transition-colors duration-150 cursor-pointer w-fit select-none"
+              >
+                <ArrowLeft className="w-4 h-4 stroke-[1.5] text-[#686056] dark:text-[#9d968b]" aria-hidden="true" />
+                <span>Back to collections</span>
+              </button>
+            </div>
 
-          {/* Top Bento */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <ScrollReveal y={12} duration={0.35} className="lg:col-span-6 h-full">
-              <div className="h-full rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            {/* Top Split */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="lg:col-span-6 h-full rounded-2xl p-6 sm:p-8 atelier-card flex flex-col justify-between gap-6">
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6E6E73] dark:text-[#A1A1A6]">
-                      <Layers className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-2 text-xs text-[#686056] dark:text-[#9d968b]">
+                      <Layers className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                       <span>Collection</span>
                     </span>
 
-                    <span
-                      className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full border ${
-                        isThisTodayDress
-                          ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20'
-                          : 'text-[#6E6E73] dark:text-[#A1A1A6] bg-[#F5F5F7] dark:bg-[#232326] border-black/[0.06] dark:border-white/[0.08]'
-                      }`}
-                    >
+                    <span className="inline-flex items-center gap-2 text-xs text-[#5e554a] dark:text-[#b3aca0]">
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          isThisTodayDress ? 'bg-emerald-500' : 'bg-zinc-400'
+                        className={`w-2 h-2 rounded-full ${
+                          isThisTodayDress
+                            ? 'bg-[#16a34a] dark:bg-[#4cc38a]'
+                            : 'bg-[#686056] dark:bg-[#9d968b]'
                         }`}
+                        aria-hidden="true"
                       />
-                      <span>{isThisTodayDress ? "Today's Look" : 'In Wardrobe'}</span>
+                      <span>{isThisTodayDress ? 'Today’s rotation' : 'Saved collection'}</span>
                     </span>
                   </div>
 
-                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
+                  <h1 className="text-2xl sm:text-3xl font-medium">
                     {categoryName || 'Collection'}
                   </h1>
 
-                  <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
-                    {outfits.length} outfit{outfits.length === 1 ? '' : 's'} in this collection.
-                    Wear it today or schedule it for an upcoming date.
-                  </p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#5e554a] dark:text-[#b3aca0]">
+                    <span>
+                      <span className="font-mono-tabular">{outfits.length}</span>{' '}
+                      {outfits.length === 1 ? 'garment' : 'garments'}
+                    </span>
+                    {outfits.length > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1.5 font-mono-tabular text-xs font-medium text-[#1f1b16] dark:text-[#efe9de]">
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              cleanOutfitsCount === outfits.length
+                                ? 'bg-[#16a34a] dark:bg-[#4cc38a]'
+                                : 'bg-amber-600 dark:bg-amber-400'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            {cleanOutfitsCount === outfits.length
+                              ? `All ${outfits.length} clean`
+                              : `${outfits.length - cleanOutfitsCount} in laundry`}
+                          </span>
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                <div className="pt-6">
+                <div>
                   <button
                     type="button"
                     disabled={isUpdatingToday}
                     onClick={handleToggleTodayDress}
-                    className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer active:scale-[0.98] disabled:opacity-50 select-none ${
+                    className={`inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg text-sm font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50 select-none ${
                       isThisTodayDress
-                        ? 'text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/25'
-                        : 'bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white'
+                        ? 'text-[#dc2626] dark:text-[#e5484d] bg-[#dc2626]/10 hover:bg-[#dc2626]/15 border border-[#dc2626]/20'
+                        : 'bg-[#b54720] text-[#fdfbf7] hover:bg-[#9b3b19] dark:bg-[#d97745] dark:text-[#161513] dark:hover:bg-[#e38656]'
                     }`}
                   >
                     {isUpdatingToday ? (
                       <>
                         <Spinner size="xs" color="currentColor" />
-                        <span>Updating...</span>
+                        <span>Updating</span>
                       </>
                     ) : isThisTodayDress ? (
                       <>
-                        <X className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
-                        <span>Remove as Today’s Look</span>
+                        <X className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                        <span>Remove from today’s rotation</span>
                       </>
                     ) : hasGlobalTodayDress ? (
                       <>
-                        <RefreshCw className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
-                        <span>Switch to Today’s Look</span>
+                        <RefreshCw className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                        <span>Switch today’s rotation</span>
                       </>
                     ) : (
                       <>
-                        <Check className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
-                        <span>Set as Today’s Look</span>
+                        <Check className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                        <span>Set as today’s rotation</span>
                       </>
                     )}
                   </button>
                 </div>
               </div>
-            </ScrollReveal>
 
-            <ScrollReveal y={12} delay={0.05} duration={0.35} className="lg:col-span-6 h-full">
-              <div className="h-full rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] flex flex-col justify-between shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-                <div className="flex flex-col gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6E6E73] dark:text-[#A1A1A6]">
-                    <CalendarCheck2 className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+              <div className="lg:col-span-6 h-full rounded-2xl p-6 sm:p-8 atelier-card flex flex-col justify-between gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <span className="inline-flex items-center gap-2 text-xs text-[#686056] dark:text-[#9d968b]">
+                    <CalendarCheck2 className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                     <span>Schedule</span>
                   </span>
-                  <h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
-                    Plan for an Event
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#A1A1A6]">
-                    Add a note and pick a calendar date for this collection.
+                  <h2 className="text-xl font-medium">Assign to a calendar date</h2>
+                  <p className="text-sm text-[#5e554a] dark:text-[#b3aca0]">
+                    Add an occasion note and pick the date you plan to wear this collection
                   </p>
                 </div>
 
-                <form onSubmit={handleMakePlan} className="pt-4 flex flex-col gap-3">
+                <form onSubmit={handleMakePlan} className="flex flex-col gap-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <input
                       type="text"
@@ -284,8 +289,8 @@ function SDress() {
                       disabled={isPlanning}
                       value={planNote}
                       onChange={(e) => setPlanNote(e.target.value)}
-                      placeholder="Event note (e.g., Dinner)..."
-                      className="rounded-xl bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.08] px-3.5 py-2.5 text-xs sm:text-sm outline-none focus:border-[#0071E3] disabled:opacity-50"
+                      placeholder="Event note"
+                      className="h-10 rounded-lg bg-[#f7f4ee] dark:bg-[#262421] border border-[#1f1b16]/[0.1] dark:border-[#efe9de]/[0.1] px-3 text-sm outline-none focus:border-[#b54720] dark:focus:border-[#d97745] disabled:opacity-50"
                       required
                     />
 
@@ -295,7 +300,7 @@ function SDress() {
                       disabled={isPlanning}
                       value={planDate}
                       onChange={(e) => setPlanDate(e.target.value)}
-                      className="rounded-xl bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.08] px-3.5 py-2.5 text-xs sm:text-sm outline-none focus:border-[#0071E3] disabled:opacity-50 cursor-pointer"
+                      className="h-10 rounded-lg bg-[#f7f4ee] dark:bg-[#262421] border border-[#1f1b16]/[0.1] dark:border-[#efe9de]/[0.1] px-3 text-sm outline-none focus:border-[#b54720] dark:focus:border-[#d97745] disabled:opacity-50 cursor-pointer"
                       required
                     />
                   </div>
@@ -303,60 +308,68 @@ function SDress() {
                   <button
                     type="submit"
                     disabled={isPlanning || !planNote.trim() || !planDate}
-                    className="w-full sm:w-fit px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer active:scale-[0.98]"
+                    className="w-full sm:w-fit h-9 px-4 rounded-lg text-sm font-medium bg-[#1f1b16] text-[#fdfbf7] hover:bg-[#332d25] dark:bg-[#efe9de] dark:text-[#161513] dark:hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 cursor-pointer"
                   >
-                    {isPlanning ? 'Scheduling...' : 'Add to Schedule'}
+                    {isPlanning ? 'Scheduling' : 'Add to schedule'}
                   </button>
                 </form>
               </div>
-            </ScrollReveal>
-          </div>
-
-          {/* Outfits Grid */}
-          {pending ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-3">
-              <Spinner size="lg" label="Loading collection outfits..." />
             </div>
-          ) : outfits.length > 0 ? (
-            <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {outfits.map((outfit, index) => (
-                <ScrollReveal
-                  key={outfit.outfit_id}
-                  y={12}
-                  delay={Math.min((index % 4) * 0.04, 0.16)}
-                  amount={0.08}
-                  duration={0.35}
-                >
-                  <div className="group rounded-3xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161618] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col">
+
+            {/* Outfits Grid */}
+            {pending ? (
+              <div className="py-20 flex flex-col items-center justify-center gap-3">
+                <Spinner size="lg" label="Loading collection outfits" />
+              </div>
+            ) : outfits.length > 0 ? (
+              <div className="grid gap-4 sm:gap-5 grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {outfits.map((outfit) => (
+                  <div
+                    key={outfit.outfit_id}
+                    className="group h-full rounded-2xl atelier-card hover:!border-[#1f1b16]/[0.18] dark:hover:!border-[#efe9de]/[0.2] hover:-translate-y-0.5 overflow-hidden transition-[transform,border-color] duration-200 flex flex-col"
+                  >
                     <div className="relative aspect-[4/5] w-full overflow-hidden">
                       <OutfitImage
                         src={outfit.image_url}
                         alt={outfit.body || 'Outfit'}
                         onClick={() => navigate(`/outfits/${outfit.outfit_id}`)}
                       />
+                      <div className="absolute top-3 left-3 pointer-events-none">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#fdfbf7]/90 dark:bg-[#161513]/85 text-[#1f1b16] dark:text-[#efe9de] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.12] backdrop-blur-sm">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              outfit.is_active
+                                ? 'bg-[#16a34a] dark:bg-[#4cc38a]'
+                                : 'bg-amber-600 dark:bg-amber-400'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>{outfit.is_active ? 'Clean' : 'In laundry'}</span>
+                        </span>
+                      </div>
                     </div>
                     <div className="p-4">
                       <button
                         type="button"
                         onClick={() => navigate(`/outfits/${outfit.outfit_id}`)}
-                        className="text-left text-xs sm:text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7] truncate w-full hover:text-[#0071E3] dark:hover:text-[#2997FF] transition-colors cursor-pointer"
+                        className="text-left text-sm font-medium text-[#1f1b16] dark:text-[#efe9de] truncate w-full hover:text-[#b54720] dark:hover:text-[#d97745] transition-colors duration-150 cursor-pointer"
                       >
-                        {outfit.body || 'Untitled Outfit'}
+                        {outfit.body || 'Untitled outfit'}
                       </button>
                     </div>
                   </div>
-                </ScrollReveal>
-              ))}
-            </div>
-          ) : (
-            <EmptyState
-              icon={Shirt}
-              title="No outfits in this collection"
-              description={emptyMessage}
-              actionLabel="Browse Outfits"
-              onAction={() => navigate('/outfits')}
-            />
-          )}
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon={Shirt}
+                title="No outfits in this collection"
+                description={emptyMessage}
+                actionLabel="Browse outfits"
+                onAction={() => navigate('/outfits')}
+              />
+            )}
+          </ScrollReveal>
         </main>
       </div>
 

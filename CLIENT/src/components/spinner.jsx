@@ -11,7 +11,7 @@ const SIZES = {
 export default function Spinner({
   size = 'md',
   className = '',
-  color = 'text-zinc-900 dark:text-zinc-100',
+  color = 'text-[#1f1b16] dark:text-[#efe9de]',
   label,
 }) {
   const sizeClass = SIZES[size] || size;
@@ -38,7 +38,7 @@ export default function Spinner({
           d="M4 12a8 8 0 018-8v2.8a5.2 5.2 0 00-5.2 5.2H4z"
         />
       </svg>
-      {label && <span className="text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 font-medium">{label}</span>}
+      {label && <span className="text-xs sm:text-sm text-[#686056] dark:text-[#9d968b] font-medium">{label}</span>}
     </div>
   );
 }

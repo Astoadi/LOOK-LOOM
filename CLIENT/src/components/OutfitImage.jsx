@@ -2,10 +2,6 @@ import React from 'react';
 import { ImageOff } from 'lucide-react';
 import { sanitizeImageUrl } from '../utils/security.js';
 
-/**
- * Shared lazy-loading outfit image with skeleton shimmer, URL sanitization,
- * and graceful fallback when an image fails to load.
- */
 export default function OutfitImage({ src, alt = 'Outfit', onClick, className = '' }) {
   const safeSrc = sanitizeImageUrl(src);
   const [loaded, setLoaded] = React.useState(false);
@@ -22,23 +18,23 @@ export default function OutfitImage({ src, alt = 'Outfit', onClick, className = 
   }, [safeSrc]);
 
   return (
-    <div className={`relative h-full w-full overflow-hidden bg-zinc-100 dark:bg-zinc-900 ${className}`}>
+    <div className={`relative h-full w-full overflow-hidden bg-[#efe9df] dark:bg-[#262421] ${className}`}>
       {!loaded && !failed && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-zinc-200/70 dark:bg-zinc-800/60 animate-pulse"
+          className="absolute inset-0 bg-[#efe9df] dark:bg-[#262421]"
         />
       )}
 
       {failed ? (
         <div
           onClick={onClick}
-          className={`h-full w-full flex flex-col items-center justify-center gap-2 text-zinc-400 dark:text-zinc-600 p-4 ${
+          className={`h-full w-full flex flex-col items-center justify-center gap-2 text-[#686056] dark:text-[#9d968b] p-4 ${
             onClick ? 'cursor-pointer' : ''
           }`}
         >
-          <ImageOff className="w-6 h-6 stroke-[1.5]" aria-hidden="true" />
-          <span className="text-[11px] font-medium">Image unavailable</span>
+          <ImageOff className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+          <span className="text-xs">Image unavailable</span>
         </div>
       ) : (
         <img
@@ -53,9 +49,9 @@ export default function OutfitImage({ src, alt = 'Outfit', onClick, className = 
             setLoaded(true);
           }}
           onClick={onClick}
-          className={`h-full w-full object-cover transition-all duration-500 ${
-            onClick ? 'group-hover:scale-[1.03] cursor-pointer' : ''
-          } ${loaded ? 'opacity-100 scale-100' : 'opacity-0 scale-[0.99]'}`}
+          className={`h-full w-full object-cover transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            onClick ? 'cursor-pointer group-hover:scale-[1.03]' : ''
+          } ${loaded ? 'opacity-100' : 'opacity-0'}`}
         />
       )}
     </div>

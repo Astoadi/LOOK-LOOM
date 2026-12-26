@@ -1,16 +1,7 @@
 import React from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import {
-  Layers,
-  Plus,
-  Heart,
-  Trash2,
-  Pencil,
-  Check,
-  X,
-  ArrowRight,
-} from 'lucide-react';
+import { Layers, Plus, Heart, Trash2, Pencil, Check, X, ArrowRight } from 'lucide-react';
 import Auth_Guard from '../utils/auth_guard';
 import Navbar from '../components/navbar';
 import Footer from '../components/footer';
@@ -19,6 +10,7 @@ import Spinner from '../components/spinner';
 import SegmentedControl from '../components/SegmentedControl.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import SkeletonGrid from '../components/SkeletonGrid.jsx';
 import { ScrollReveal } from '../components/motion/index.jsx';
 import {
   change_favorite_status,
@@ -182,7 +174,7 @@ function Dresses() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0B0D] text-[#1D1D1F] dark:text-[#F5F5F7] font-sans flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen bg-[#f7f4ee] dark:bg-[#161513] text-[#1f1b16] dark:text-[#efe9de] font-sans flex flex-col justify-between transition-colors duration-150">
       <Snackbar
         show={snackbar.show}
         type={snackbar.type}
@@ -192,7 +184,7 @@ function Dresses() {
 
       <ConfirmDialog
         open={Boolean(confirmDeleteId)}
-        title="Delete Collection?"
+        title="Delete collection"
         description="This removes the collection grouping. Your individual outfits remain safe in your wardrobe."
         confirmLabel="Delete"
         loading={Boolean(deletingId)}
@@ -203,72 +195,56 @@ function Dresses() {
       <div>
         <Navbar />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col gap-6">
-          {/* Header */}
-          <ScrollReveal y={10} duration={0.35}>
+        <main id="main-content" tabIndex={-1} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6 outline-none">
+          <ScrollReveal y={8} duration={0.32} className="flex flex-col gap-6">
+            {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6E6E73] dark:text-[#A1A1A6]">
-                  Ensembles
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-1">
-                  Collections
-                </h1>
-                <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#A1A1A6] mt-1">
-                  Group outfits into curated looks for daily rotation and occasions.
+                <h1 className="text-2xl sm:text-3xl font-medium">Collections</h1>
+                <p className="text-sm text-[#5e554a] dark:text-[#b3aca0] mt-1">
+                  Open a collection to check garment readiness, set today’s rotation, or schedule an event
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => navigate('/outfits')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white transition-all cursor-pointer w-fit active:scale-[0.98]"
+                className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium bg-[#1f1b16] text-[#fdfbf7] hover:bg-[#332d25] dark:bg-[#efe9de] dark:text-[#161513] dark:hover:bg-white transition-colors duration-150 cursor-pointer w-fit"
               >
-                <Plus className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
-                <span>New Collection</span>
+                <Plus className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                <span>Select outfits</span>
               </button>
             </div>
-          </ScrollReveal>
 
-          {/* Filter Bar */}
-          <ScrollReveal y={10} delay={0.04} duration={0.35}>
+            {/* Filter */}
             <div className="flex items-center">
               <SegmentedControl
                 value={selectedView}
                 onChange={setSelectedView}
                 options={[
-                  { value: 0, label: 'All Collections', count: userDresses.length },
+                  { value: 0, label: 'All collections', count: userDresses.length },
                   { value: 1, label: 'Favorites', count: favUserDresses.length },
                 ]}
               />
             </div>
-          </ScrollReveal>
 
-          {/* Grid */}
-          {loading ? (
-            <div className="py-24 flex flex-col items-center justify-center gap-3">
-              <Spinner size="lg" label="Loading collections..." />
-            </div>
-          ) : displayDresses.length > 0 ? (
-            <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {displayDresses.map((dress, index) => {
-                const isEditing = editingDressId === dress.outfit_category_id;
-                const isTogglingFav = togglingFavId === dress.outfit_category_id;
-                const staggerDelay = Math.min((index % 4) * 0.04, 0.16);
+            {/* Grid */}
+            {loading ? (
+              <SkeletonGrid variant="cards" count={8} />
+            ) : displayDresses.length > 0 ? (
+              <div className="grid gap-4 sm:gap-5 grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {displayDresses.map((dress) => {
+                  const isEditing = editingDressId === dress.outfit_category_id;
+                  const isTogglingFav = togglingFavId === dress.outfit_category_id;
 
-                return (
-                  <ScrollReveal
-                    key={dress.outfit_category_id}
-                    y={12}
-                    delay={staggerDelay}
-                    amount={0.08}
-                    duration={0.35}
-                    className="h-full"
-                  >
-                    <div className="h-full group rounded-3xl border border-black/[0.06] dark:border-white/[0.08] hover:border-black/[0.15] dark:hover:border-white/[0.16] bg-white dark:bg-[#161618] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 flex flex-col justify-between gap-5">
+                  return (
+                    <div
+                      key={dress.outfit_category_id}
+                      className="h-full rounded-2xl atelier-card hover:!border-[#1f1b16]/[0.18] dark:hover:!border-[#efe9de]/[0.2] hover:-translate-y-0.5 p-5 transition-[transform,border-color] duration-200 flex flex-col justify-between gap-5"
+                    >
                       <div className="flex items-center justify-between">
-                        <div className="w-10 h-10 rounded-2xl bg-[#F5F5F7] dark:bg-[#232326] border border-black/[0.05] dark:border-white/[0.06] flex items-center justify-center text-[#1D1D1F] dark:text-[#F5F5F7]">
-                          <Layers className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
+                        <div className="w-9 h-9 rounded-lg bg-[#efe9df] dark:bg-[#262421] border border-[#1f1b16]/[0.06] dark:border-[#efe9de]/[0.06] flex items-center justify-center text-[#686056] dark:text-[#9d968b]">
+                          <Layers className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                         </div>
 
                         <div className="flex items-center gap-1">
@@ -277,14 +253,14 @@ function Dresses() {
                             disabled={isTogglingFav}
                             aria-label={dress.is_favorite ? 'Remove from favorites' : 'Add to favorites'}
                             onClick={() => handleToggleFavorite(dress)}
-                            className="p-2 rounded-full text-[#6E6E73] hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                            className="p-2 rounded-lg text-[#686056] dark:text-[#9d968b] hover:text-[#1f1b16] dark:hover:text-[#efe9de] hover:bg-[#efe9df] dark:hover:bg-[#262421] transition-colors duration-150 cursor-pointer disabled:opacity-50"
                           >
                             {isTogglingFav ? (
                               <Spinner size="xs" />
                             ) : (
                               <Heart
-                                className={`w-3.5 h-3.5 stroke-[1.75] ${
-                                  dress.is_favorite ? 'fill-rose-500 text-rose-500' : ''
+                                className={`w-4 h-4 stroke-[1.5] ${
+                                  dress.is_favorite ? 'fill-[#dc2626] text-[#dc2626] dark:fill-[#e5484d] dark:text-[#e5484d]' : ''
                                 }`}
                                 aria-hidden="true"
                               />
@@ -295,9 +271,9 @@ function Dresses() {
                             type="button"
                             aria-label="Delete collection"
                             onClick={() => setConfirmDeleteId(dress.outfit_category_id)}
-                            className="p-2 rounded-full text-[#6E6E73] hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                            className="p-2 rounded-lg text-[#686056] dark:text-[#9d968b] hover:text-[#dc2626] dark:hover:text-[#e5484d] hover:bg-[#dc2626]/10 transition-colors duration-150 cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                            <Trash2 className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -315,7 +291,7 @@ function Dresses() {
                                 if (e.key === 'Escape') handleCancelRename();
                               }}
                               disabled={isRenaming}
-                              className="flex-1 min-w-0 rounded-xl bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-black/[0.1] dark:border-white/[0.1] px-2.5 py-1.5 text-xs sm:text-sm outline-none focus:border-[#0071E3]"
+                              className="flex-1 min-w-0 h-8 rounded-lg bg-[#f7f4ee] dark:bg-[#262421] border border-[#1f1b16]/[0.1] dark:border-[#efe9de]/[0.1] px-2.5 text-sm outline-none focus:border-[#b54720] dark:focus:border-[#d97745]"
                               autoFocus
                             />
                             <button
@@ -323,32 +299,30 @@ function Dresses() {
                               aria-label="Save name"
                               disabled={isRenaming}
                               onClick={() => handleSaveRename(dress.outfit_category_id)}
-                              className="p-1.5 rounded-full bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F] cursor-pointer"
+                              className="p-1.5 rounded-lg bg-[#1f1b16] text-[#fdfbf7] dark:bg-[#efe9de] dark:text-[#161513] cursor-pointer"
                             >
-                              <Check className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
+                              <Check className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                             </button>
                             <button
                               type="button"
                               aria-label="Cancel rename"
                               disabled={isRenaming}
                               onClick={handleCancelRename}
-                              className="p-1.5 rounded-full text-[#6E6E73] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] cursor-pointer"
+                              className="p-1.5 rounded-lg text-[#686056] dark:text-[#9d968b] hover:bg-[#efe9df] dark:hover:bg-[#262421] cursor-pointer"
                             >
-                              <X className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
+                              <X className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                             </button>
                           </div>
                         ) : (
                           <div className="flex items-center justify-between gap-2">
-                            <h2 className="font-semibold text-base tracking-tight truncate">
-                              {dress.category_name}
-                            </h2>
+                            <h2 className="font-medium text-base truncate">{dress.category_name}</h2>
                             <button
                               type="button"
                               aria-label="Rename collection"
                               onClick={() => handleStartRename(dress)}
-                              className="p-1.5 rounded-full text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-[#F5F5F7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0"
+                              className="p-1.5 rounded-lg text-[#686056] dark:text-[#9d968b] hover:text-[#1f1b16] dark:hover:text-[#efe9de] hover:bg-[#efe9df] dark:hover:bg-[#262421] transition-colors duration-150 cursor-pointer shrink-0"
                             >
-                              <Pencil className="w-3 h-3 stroke-[1.75]" aria-hidden="true" />
+                              <Pencil className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                             </button>
                           </div>
                         )}
@@ -357,25 +331,25 @@ function Dresses() {
                       <button
                         type="button"
                         onClick={() => navigate(`/dresses/${dress.outfit_category_id}`)}
-                        className="w-full inline-flex items-center justify-between px-4 py-2 rounded-full text-xs font-medium bg-[#F5F5F7] hover:bg-zinc-200/80 dark:bg-[#232326] dark:hover:bg-[#2C2C2E] text-[#1D1D1F] dark:text-[#F5F5F7] transition-colors cursor-pointer"
+                        className="w-full inline-flex items-center justify-between h-9 px-3.5 rounded-lg text-sm font-medium bg-[#efe9df] hover:bg-[#e5ddd0] dark:bg-[#262421] dark:hover:bg-[#302d29] text-[#1f1b16] dark:text-[#efe9de] transition-colors duration-150 cursor-pointer"
                       >
-                        <span>Open Collection</span>
-                        <ArrowRight className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                        <span>Open collection</span>
+                        <ArrowRight className="w-4 h-4 stroke-[1.5] text-[#686056] dark:text-[#9d968b]" aria-hidden="true" />
                       </button>
                     </div>
-                  </ScrollReveal>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState
-              icon={Layers}
-              title={selectedView === 0 ? 'No collections yet' : 'No favorite collections'}
-              description={emptyMessage}
-              actionLabel={selectedView === 0 ? 'Create Collection' : undefined}
-              onAction={selectedView === 0 ? () => navigate('/outfits') : undefined}
-            />
-          )}
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState
+                icon={Layers}
+                title={selectedView === 0 ? 'No collections yet' : 'No favorite collections'}
+                description={emptyMessage}
+                actionLabel={selectedView === 0 ? 'Select outfits' : undefined}
+                onAction={selectedView === 0 ? () => navigate('/outfits') : undefined}
+              />
+            )}
+          </ScrollReveal>
         </main>
       </div>
 

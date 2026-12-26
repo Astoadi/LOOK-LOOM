@@ -1,10 +1,11 @@
 import { createSlice } from "@reduxjs/toolkit"
-import { AcceptRequest, GetFollowing, GetMyIncomingRequests, RejectRequest, addFriend, getFollowers, getFriendorOtherProfile } from "../../actions/connection/index.js";
+import { AcceptRequest, CancelSentRequest, GetFollowing, GetMyIncomingRequests, GetMySentRequests, RejectRequest, addFriend, getFollowers, getFriendorOtherProfile } from "../../actions/connection/index.js";
 
 const initialState={
     following:[],
     followers:[],
     pendingRequests:[],
+    sentRequests:[],
     otherPersonProfile:[],
     message:""
 }
@@ -36,6 +37,12 @@ const connection=createSlice({
         })
         .addCase(RejectRequest.rejected,(state,action)=>{
             state.message=action.payload?.message;
+        })//cancel sent request
+        .addCase(CancelSentRequest.fulfilled,(state,action)=>{
+            state.message=action.payload?.message;
+        })
+        .addCase(CancelSentRequest.rejected,(state,action)=>{
+            state.message=action.payload?.message;
         })//get people i follow
         .addCase(GetFollowing.fulfilled,(state,action)=>{
             state.message=action.payload?.message;
@@ -60,6 +67,14 @@ const connection=createSlice({
         .addCase(GetMyIncomingRequests.rejected,(state,action)=>{
             state.message=action.payload?.message;
             state.pendingRequests=[];
+        })//get my outgoing sent requests
+        .addCase(GetMySentRequests.fulfilled,(state,action)=>{
+            state.message=action.payload?.message;
+            state.sentRequests=action.payload?.sent_requests || [];
+        })
+        .addCase(GetMySentRequests.rejected,(state,action)=>{
+            state.message=action.payload?.message;
+            state.sentRequests=[];
         })//getting other's profile
         .addCase(getFriendorOtherProfile.fulfilled,(state,action)=>{
             state.message="User Profile"
@@ -68,11 +83,9 @@ const connection=createSlice({
         .addCase(getFriendorOtherProfile.rejected,(state,action)=>{
             state.message=action.payload?.message;
             state.otherPersonProfile=[];
-        })//GetFriendByUserName
+        })
     })
 });
-
-
 
 export const {emptyMessage}=connection.actions;
 export default connection.reducer;

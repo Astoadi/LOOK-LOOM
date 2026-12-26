@@ -59,7 +59,7 @@ const outfit=createSlice({
             state.isSuccess=true;
             state.isPending=false;
             state.isError=false;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })
         .addCase(create_outfit.pending,(state,_)=>{
             state.isPending=true;
@@ -68,7 +68,7 @@ const outfit=createSlice({
             state.isSuccess=false;
             state.isPending=false;
             state.isError=true;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })//changing the favorite status
         .addCase(change_favorite_status.pending,(state,_)=>{
             state.isPending=true;
@@ -77,13 +77,13 @@ const outfit=createSlice({
             state.isSuccess=true;
             state.isPending=false;
             state.isError=false;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })
         .addCase(change_favorite_status.rejected,(state,action)=>{
             state.isSuccess=false;
             state.isPending=false;
             state.isError=true;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })//deleting the outfit
         .addCase(delete_outfit.pending,(state,_)=>{
             state.isPending=true;
@@ -92,13 +92,13 @@ const outfit=createSlice({
             state.isSuccess=true;
             state.isPending=false;
             state.isError=false;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })
         .addCase(delete_outfit.rejected,(state,action)=>{
             state.isSuccess=false;
             state.isPending=false;
             state.isError=true;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })//getting particular outfit
         .addCase(get_outfit_by_id.pending,(state,_)=>{
             state.isPending=false;
@@ -114,7 +114,7 @@ const outfit=createSlice({
             state.isSuccess=false;
             state.isPending=false;
             state.isError=true;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })//updating outfit image
         .addCase(update_outfit_image.pending,(state,_)=>{
             state.isPending=true;
@@ -123,13 +123,13 @@ const outfit=createSlice({
             state.isSuccess=true;
             state.isPending=false;
             state.isError=false;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })
         .addCase(update_outfit_image.rejected,(state,action)=>{
             state.isSuccess=false;
             state.isPending=false;
             state.isError=true;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })//updating the body of the outfit
         .addCase(update_outfit_body.pending,(state,_)=>{
             state.isPending=false;
@@ -138,13 +138,13 @@ const outfit=createSlice({
             state.isSuccess=true;
             state.isPending=false;
             state.isError=false;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })
         .addCase(update_outfit_body.rejected,(state,action)=>{
             state.isSuccess=false;
             state.isPending=false;
             state.isError=true;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })//changing the like status 
         .addCase(change_is_active_status.pending,(state,_)=>{
             state.isPending=false;
@@ -153,13 +153,13 @@ const outfit=createSlice({
             state.isSuccess=true;
             state.isPending=false;
             state.isError=false;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })
         .addCase(change_is_active_status.rejected,(state,action)=>{
             state.isSuccess=false;
             state.isPending=false;
             state.isError=true;
-            state.message=action.payload.message;
+            state.message=action.payload?.message;
         })
     })
 })

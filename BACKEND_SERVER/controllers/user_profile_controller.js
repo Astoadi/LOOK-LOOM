@@ -1,45 +1,49 @@
-//viewing own profile
-import pool from "../config/db_config.js";
+import pool from '../config/db_config.js';
 
-//to public account
-export const ChangePublicVisibilityToPublic=async (req,res)=>{
-    const query1="UPDATE users SET is_public=true WHERE user_id=$1";
-    const query1_values=[req?.user?.user_id];
-    const response1=await pool.query(query1,query1_values);
-    if (response1.rowCount===0){
-        return res.status(500).json({message:"Internal server error"});
-    }
-    return res.status(200).json({message:"Visibility Changed to Public"});
-}
+export const ChangePublicVisibilityToPublic = async (req, res) => {
+  const query = 'UPDATE users SET is_public=true, updated_at=CURRENT_DATE WHERE user_id=$1';
+  const response = await pool.query(query, [req?.user?.user_id]);
+  if (response.rowCount === 0) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+  return res.status(200).json({ message: 'Visibility changed to Public' });
+};
 
-// to private account
-export const ChangePublicVisibilityToPrivate=async (req,res)=>{
-    const query1="UPDATE users SET is_public=false WHERE user_id=$1";
-    const query1_values=[req?.user?.user_id];
-    const response1=await pool.query(query1,query1_values);
-    if (response1.rowCount===0){
-        return res.status(500).json({message:"Internal server error"});
-    }
-    return res.status(200).json({message:"Visibility Changed to Private"});
-}
+export const ChangePublicVisibilityToPrivate = async (req, res) => {
+  const query = 'UPDATE users SET is_public=false, updated_at=CURRENT_DATE WHERE user_id=$1';
+  const response = await pool.query(query, [req?.user?.user_id]);
+  if (response.rowCount === 0) {
+    return res.status(404).json({ message: 'User not found' });
+  }
+  return res.status(200).json({ message: 'Visibility changed to Private' });
+};
 
-export const getProfile=async(req,res)=>{
-    const user_id=req?.user?.user_id;
-    const query1="SELECT first_name,last_name,user_name,gender,is_active,is_public,created_at,updated_at FROM users WHERE user_id=$1";
-    const query1_values=[user_id];
-    const result1=await pool.query(query1,query1_values);
-    if (result1.rowCount===0){
-        return res.status(404).json({message:"User not found"});
-    }
-    const query2="SELECT COUNT(*) FROM outfits WHERE user_id=$1"
-    const result2=await pool.query(query2,[user_id]);
+export const getProfile = async (req, res) => {
+  const user_id = req?.user?.user_id;
+  const query = `
+    SELECT
+      u.first_name,
+      u.last_name,
+      u.user_name,
+      u.gender,
+      u.is_active,
+      u.is_public,
+      u.created_at,
+      u.updated_at,
+      (SELECT COUNT(*)::TEXT FROM outfits o WHERE o.user_id = u.user_id) AS outfit_count,
+      (SELECT COUNT(*)::TEXT FROM outfit_categories oc WHERE oc.user_id = u.user_id) AS dress_count
+    FROM users u
+    WHERE u.user_id = $1
+  `;
+  const result = await pool.query(query, [user_id]);
+  if (result.rowCount === 0) {
+    return res.status(404).json({ message: 'User not found' });
+  }
 
-    const query3="SELECT COUNT(*) FROM outfit_categories WHERE user_id=$1"
-    const result3=await pool.query(query3,[user_id]);
-    
-    return res.status(200).json({
-        profile:result1.rows[0],
-        totalOutfits:result2.rows[0],
-        totalDresses:result3.rows[0]
-    });
-}
+  const { outfit_count, dress_count, ...profile } = result.rows[0];
+  return res.status(200).json({
+    profile,
+    totalOutfits: { count: outfit_count },
+    totalDresses: { count: dress_count },
+  });
+};

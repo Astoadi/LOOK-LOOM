@@ -19,6 +19,7 @@ import Spinner from '../components/spinner';
 import SegmentedControl from '../components/SegmentedControl.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import SkeletonGrid from '../components/SkeletonGrid.jsx';
 import { ScrollReveal } from '../components/motion/index.jsx';
 import {
   delete_plan,
@@ -91,6 +92,26 @@ function Future_Plans() {
     }
   }, [displayMode, todayPlans, futurePlans, pastPlans]);
 
+  const parseLocalDate = (value) => {
+    if (!value) return null;
+    const str = String(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    const parsed = new Date(str);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
+  const toDateInputValue = (value) => {
+    const dt = parseLocalDate(value);
+    if (!dt) return '';
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  };
+
   const handleUpdateDate = async (planId) => {
     if (!newPlanDate || isUpdatingDate) return;
 
@@ -150,7 +171,7 @@ function Future_Plans() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0B0D] text-[#1D1D1F] dark:text-[#F5F5F7] font-sans flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen bg-[#f7f4ee] dark:bg-[#161513] text-[#1f1b16] dark:text-[#efe9de] font-sans flex flex-col justify-between transition-colors duration-150">
       <Snackbar
         show={snackbar.show}
         type={snackbar.type}
@@ -160,7 +181,7 @@ function Future_Plans() {
 
       <ConfirmDialog
         open={Boolean(confirmDeleteId)}
-        title="Remove Scheduled Event?"
+        title="Remove scheduled event"
         description="This will remove the event from your look calendar."
         confirmLabel="Remove"
         loading={Boolean(deletingId)}
@@ -171,33 +192,26 @@ function Future_Plans() {
       <div>
         <Navbar />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col gap-6">
-          <ScrollReveal y={10} duration={0.35}>
+        <main id="main-content" tabIndex={-1} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6 outline-none">
+          <ScrollReveal y={8} duration={0.32} className="flex flex-col gap-6">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6E6E73] dark:text-[#A1A1A6]">
-                  Calendar
-                </span>
-                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight mt-1">
-                  Event Schedule
-                </h1>
-                <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#A1A1A6] mt-1">
-                  Plan collections and dates for upcoming occasions.
+                <h1 className="text-2xl sm:text-3xl font-medium">Schedule</h1>
+                <p className="text-sm text-[#5e554a] dark:text-[#b3aca0] mt-1">
+                  Assigned collections and dates for upcoming occasions
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => navigate('/dresses')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white transition-all cursor-pointer w-fit active:scale-[0.98]"
+                className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium bg-[#1f1b16] text-[#fdfbf7] hover:bg-[#332d25] dark:bg-[#efe9de] dark:text-[#161513] dark:hover:bg-white transition-colors duration-150 cursor-pointer w-fit"
               >
-                <CalendarPlus className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
-                <span>Schedule a Look</span>
+                <CalendarPlus className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                <span>Pick a collection</span>
               </button>
             </div>
-          </ScrollReveal>
 
-          <ScrollReveal y={10} delay={0.04} duration={0.35}>
             <div className="flex items-center overflow-x-auto">
               <SegmentedControl
                 value={displayMode}
@@ -209,35 +223,41 @@ function Future_Plans() {
                 ]}
               />
             </div>
-          </ScrollReveal>
 
-          {loading ? (
-            <div className="py-24 flex flex-col items-center justify-center gap-3">
-              <Spinner size="lg" label="Loading schedule..." />
-            </div>
-          ) : displayPlans.length > 0 ? (
-            <div className="grid gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-              {displayPlans.map((dp, index) => {
-                const isEditing = editingPlanId === dp.outfit_category_planner_id;
-                const staggerDelay = Math.min((index % 3) * 0.04, 0.14);
+            {loading ? (
+              <SkeletonGrid variant="schedule" count={6} />
+            ) : displayPlans.length > 0 ? (
+              <div className="grid gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                {displayPlans.map((dp) => {
+                  const isEditing = editingPlanId === dp.outfit_category_planner_id;
+                  const parsedDate = parseLocalDate(dp.plan_date);
 
-                return (
-                  <ScrollReveal
-                    key={dp.outfit_category_planner_id}
-                    y={12}
-                    delay={staggerDelay}
-                    amount={0.08}
-                    duration={0.35}
-                    className="h-full"
-                  >
-                    <div className="h-full rounded-3xl border border-black/[0.06] dark:border-white/[0.08] hover:border-black/[0.15] dark:hover:border-white/[0.16] bg-white dark:bg-[#161618] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 flex flex-col justify-between gap-4">
+                  return (
+                    <div
+                      key={dp.outfit_category_planner_id}
+                      className="h-full rounded-2xl atelier-card hover:!border-[#1f1b16]/[0.18] dark:hover:!border-[#efe9de]/[0.2] hover:-translate-y-0.5 p-5 transition-[transform,border-color] duration-200 flex flex-col justify-between gap-4"
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div className="w-10 h-10 rounded-2xl bg-[#F5F5F7] dark:bg-[#232326] border border-black/[0.05] dark:border-white/[0.06] flex items-center justify-center text-[#1D1D1F] dark:text-[#F5F5F7] shrink-0">
-                            <CalendarCheck2 className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
-                          </div>
-                          <h2 className="font-semibold text-base tracking-tight truncate" title={dp.notes}>
-                            {dp.notes || 'Scheduled Event'}
+                          {parsedDate ? (
+                            <div
+                              aria-hidden="true"
+                              className="w-10 h-10 rounded-lg bg-[#efe9df] dark:bg-[#262421] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] flex flex-col items-center justify-center shrink-0 leading-none"
+                            >
+                              <span className="font-mono-tabular text-[10px] font-medium text-[#b54720] dark:text-[#d97745] uppercase">
+                                {parsedDate.toLocaleDateString('en-US', { month: 'short' })}
+                              </span>
+                              <span className="font-mono-tabular text-sm font-medium text-[#1f1b16] dark:text-[#efe9de] mt-0.5">
+                                {parsedDate.getDate()}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="w-10 h-10 rounded-lg bg-[#efe9df] dark:bg-[#262421] border border-[#1f1b16]/[0.06] dark:border-[#efe9de]/[0.06] flex items-center justify-center text-[#686056] dark:text-[#9d968b] shrink-0">
+                              <CalendarCheck2 className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                            </div>
+                          )}
+                          <h2 className="font-medium text-base truncate" title={dp.notes}>
+                            {dp.notes || 'Scheduled event'}
                           </h2>
                         </div>
 
@@ -251,14 +271,15 @@ function Future_Plans() {
                                 setNewPlanDate('');
                               } else {
                                 setEditingPlanId(dp.outfit_category_planner_id);
+                                setNewPlanDate(toDateInputValue(dp.plan_date));
                               }
                             }}
-                            className="p-1.5 rounded-full text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1A6] dark:hover:text-[#F5F5F7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-[#686056] hover:text-[#1f1b16] dark:text-[#9d968b] dark:hover:text-[#efe9de] hover:bg-[#efe9df] dark:hover:bg-[#262421] transition-colors duration-150 cursor-pointer"
                           >
                             {isEditing ? (
-                              <X className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
+                              <X className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                             ) : (
-                              <Pencil className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                              <Pencil className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                             )}
                           </button>
 
@@ -266,9 +287,9 @@ function Future_Plans() {
                             type="button"
                             aria-label="Delete event"
                             onClick={() => setConfirmDeleteId(dp.outfit_category_planner_id)}
-                            className="p-1.5 rounded-full text-[#6E6E73] hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-[#686056] hover:text-[#dc2626] dark:text-[#9d968b] dark:hover:text-[#e5484d] hover:bg-[#dc2626]/10 transition-colors duration-150 cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                            <Trash2 className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -280,27 +301,28 @@ function Future_Plans() {
                               type="date"
                               aria-label="New event date"
                               disabled={isUpdatingDate}
+                              value={newPlanDate}
                               onChange={(e) => setNewPlanDate(e.target.value)}
-                              className="flex-1 rounded-xl bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.08] px-3 py-1.5 text-xs outline-none focus:border-[#0071E3] cursor-pointer"
+                              className="flex-1 h-9 rounded-lg bg-[#f7f4ee] dark:bg-[#262421] border border-[#1f1b16]/[0.1] dark:border-[#efe9de]/[0.1] px-3 text-xs outline-none focus:border-[#b54720] dark:focus:border-[#d97745] cursor-pointer"
                             />
                             <button
                               type="button"
                               aria-label="Save date"
                               disabled={!newPlanDate || isUpdatingDate}
                               onClick={() => handleUpdateDate(dp.outfit_category_planner_id)}
-                              className="p-2 rounded-full bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#1D1D1F] disabled:opacity-40 cursor-pointer"
+                              className="h-9 px-3 rounded-lg bg-[#1f1b16] text-[#fdfbf7] dark:bg-[#efe9de] dark:text-[#161513] disabled:opacity-40 cursor-pointer"
                             >
                               {isUpdatingDate ? (
                                 <Spinner size="xs" color="currentColor" />
                               ) : (
-                                <Check className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
+                                <Check className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                               )}
                             </button>
                           </div>
                         ) : (
-                          <p className="text-xs font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
-                            {dp.plan_date
-                              ? new Date(dp.plan_date).toLocaleDateString(undefined, {
+                          <p className="font-mono-tabular text-xs text-[#5e554a] dark:text-[#b3aca0]">
+                            {parsedDate
+                              ? parsedDate.toLocaleDateString(undefined, {
                                   weekday: 'short',
                                   month: 'short',
                                   day: 'numeric',
@@ -315,26 +337,26 @@ function Future_Plans() {
                         <button
                           type="button"
                           onClick={() => navigate(`/dresses/${dp.outfit_category_id}`)}
-                          className="w-full inline-flex items-center justify-between px-4 py-2 rounded-full text-xs font-medium bg-[#F5F5F7] hover:bg-zinc-200/80 dark:bg-[#232326] dark:hover:bg-[#2C2C2E] transition-colors cursor-pointer"
+                          className="w-full inline-flex items-center justify-between h-9 px-3.5 rounded-lg text-sm font-medium bg-[#efe9df] hover:bg-[#e5ddd0] dark:bg-[#262421] dark:hover:bg-[#302d29] transition-colors duration-150 cursor-pointer"
                         >
-                          <span>View Collection</span>
-                          <ArrowRight className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                          <span>View collection</span>
+                          <ArrowRight className="w-4 h-4 stroke-[1.5] text-[#686056] dark:text-[#9d968b]" aria-hidden="true" />
                         </button>
                       )}
                     </div>
-                  </ScrollReveal>
-                );
-              })}
-            </div>
-          ) : (
-            <EmptyState
-              icon={Calendar}
-              title="No scheduled looks"
-              description={emptyPlansMsg}
-              actionLabel="Browse Collections"
-              onAction={() => navigate('/dresses')}
-            />
-          )}
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState
+                icon={Calendar}
+                title="No scheduled looks"
+                description={emptyPlansMsg}
+                actionLabel="Browse collections"
+                onAction={() => navigate('/dresses')}
+              />
+            )}
+          </ScrollReveal>
         </main>
       </div>
 

@@ -2,12 +2,12 @@ import './App.css';
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
-import { ScrollProgressBar } from './components/motion/index.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import LoadingCursor from './utils/loading_cursor.jsx';
 
-const Landing_Page = lazy(() => import('./pages/landing_page.jsx'));
+import Landing_Page from './pages/landing_page.jsx';
+
 const Home_page = lazy(() => import('./pages/home_page.jsx'));
 const Auth_Page = lazy(() => import('./pages/auth.jsx'));
 const Outfits = lazy(() => import('./pages/outfits.jsx'));
@@ -21,18 +21,16 @@ const ProfileId = lazy(() => import('./pages/[profile_id].jsx'));
 
 function NotFoundPage() {
   return (
-    <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0B0D] text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center p-6 font-sans">
-      <div className="max-w-md w-full rounded-3xl bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] p-8 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-        <p className="text-xs font-semibold uppercase tracking-widest text-[#6E6E73] dark:text-[#A1A1A6] mb-2">
-          404
-        </p>
-        <h1 className="text-2xl font-semibold tracking-tight mb-2">Page not found</h1>
-        <p className="text-sm text-[#6E6E73] dark:text-[#A1A1A6] mb-6">
-          The page you are looking for doesn’t exist or has been moved.
+    <div className="min-h-screen bg-[#f7f4ee] dark:bg-[#161513] text-[#1f1b16] dark:text-[#efe9de] flex items-center justify-center p-6 font-sans">
+      <div className="max-w-md w-full rounded-2xl bg-[#fdfbf7] dark:bg-[#1c1a18] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] p-8 text-center">
+        <p className="font-mono-tabular text-xs text-[#686056] dark:text-[#9d968b] mb-2">404</p>
+        <h1 className="text-xl font-medium mb-2">Page not found</h1>
+        <p className="text-sm text-[#5e554a] dark:text-[#b3aca0] mb-6">
+          Check the address or return to LookLoom.
         </p>
         <Link
           to="/"
-          className="inline-flex items-center justify-center px-5 py-2.5 rounded-full text-sm font-medium bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white transition-colors"
+          className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg text-sm font-medium bg-[#1f1b16] text-[#fdfbf7] hover:bg-[#332d25] dark:bg-[#efe9de] dark:text-[#161513] dark:hover:bg-white transition-colors"
         >
           Return to LookLoom
         </Link>
@@ -46,7 +44,6 @@ function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <MotionConfig reducedMotion="user">
-          <ScrollProgressBar />
           <Router>
             <Suspense fallback={<LoadingCursor />}>
               <Routes>

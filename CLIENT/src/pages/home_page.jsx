@@ -16,13 +16,20 @@ import Footer from '../components/footer';
 import Snackbar from '../components/snackbar';
 import Spinner from '../components/spinner';
 import MovingDots from '../components/dots';
+import OutfitImage from '../components/OutfitImage.jsx';
 import { ScrollReveal } from '../components/motion/index.jsx';
 import { create_outfit, get_outfit } from '../redux/actions/outfits';
+import { get_user_dress } from '../redux/actions/dress';
+import { get_today_plan } from '../redux/actions/planner';
 import { get_today_dress, is_today_dress_chosen } from '../redux/actions/outfit_category_actions';
 import { isValidRouteId, validateImageFile } from '../utils/security.js';
+import { compressImageFile } from '../utils/imageCompression.js';
 
 function Home_Page() {
   const outfitCategoryState = useSelector((state) => state.outfit_category) || {};
+  const outfitState = useSelector((state) => state.outfit) || {};
+  const dressState = useSelector((state) => state.dress) || {};
+  const plannerState = useSelector((state) => state.planner) || {};
   const authState = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -31,6 +38,7 @@ function Home_Page() {
   const [outfitImage, setOutfitImage] = React.useState(null);
   const [imageFile, setImageFile] = React.useState(null);
   const [isReadingImage, setIsReadingImage] = React.useState(false);
+  const [isDragging, setIsDragging] = React.useState(false);
   const [isCreating, setIsCreating] = React.useState(false);
 
   const [todayDressStatus, setTodayDressStatus] = React.useState(false);
@@ -47,16 +55,19 @@ function Home_Page() {
   );
 
   React.useEffect(() => {
-    async function checkTodayDress() {
-      try {
-        const res = await dispatch(is_today_dress_chosen()).unwrap();
-        setTodayDressStatus(Boolean(res?.status));
-        await dispatch(get_today_dress());
-      } catch (e) {
-        if (import.meta?.env?.DEV) console.error('Error checking today dress:', e);
+    async function loadStudio() {
+      const [todayRes] = await Promise.allSettled([
+        dispatch(is_today_dress_chosen()).unwrap(),
+        dispatch(get_today_dress()),
+        dispatch(get_outfit()),
+        dispatch(get_user_dress()),
+        dispatch(get_today_plan()),
+      ]);
+      if (todayRes.status === 'fulfilled') {
+        setTodayDressStatus(Boolean(todayRes.value?.status));
       }
     }
-    checkTodayDress();
+    loadStudio();
   }, [dispatch]);
 
   React.useEffect(() => {
@@ -79,8 +90,15 @@ function Home_Page() {
     outfitCategoryState?.message,
   ]);
 
-  const handleImageChange = (e) => {
-    const file = e.target.files?.[0];
+  const userOutfits = Array.isArray(outfitState.user_outfits) ? outfitState.user_outfits : [];
+  const userCollections = Array.isArray(dressState.user_dress) ? dressState.user_dress : [];
+  const todayPlans = Array.isArray(plannerState.today_plans) ? plannerState.today_plans : [];
+
+  const cleanOutfitsCount = userOutfits.filter((o) => o.is_active).length;
+  const laundryOutfitsCount = userOutfits.length - cleanOutfitsCount;
+  const recentOutfits = userOutfits.slice(0, 4);
+
+  const processSelectedFile = async (file) => {
     if (!file) return;
 
     const validation = validateImageFile(file);
@@ -91,7 +109,8 @@ function Home_Page() {
     }
 
     setIsReadingImage(true);
-    setOutfitImage(file);
+    const optimizedFile = await compressImageFile(file);
+    setOutfitImage(optimizedFile);
     const reader = new FileReader();
     reader.onload = () => {
       setImageFile(reader.result);
@@ -100,9 +119,30 @@ function Home_Page() {
     reader.onerror = () => {
       setIsReadingImage(false);
       setOutfitImage(null);
-      setSnackbar({ show: true, type: 'error', message: 'Failed to read image file.' });
+      setSnackbar({ show: true, type: 'error', message: 'Could not read image file.' });
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(optimizedFile);
+  };
+
+  const handleImageChange = (e) => {
+    processSelectedFile(e.target.files?.[0]);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    if (!isFormLocked) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (isFormLocked) return;
+    processSelectedFile(e.dataTransfer?.files?.[0]);
   };
 
   const handleClearImage = () => {
@@ -137,11 +177,11 @@ function Home_Page() {
         setSnackbar({
           show: true,
           type: 'error',
-          message: res.payload?.message || 'Failed to save outfit.',
+          message: res.payload?.message || 'Could not save outfit. Try again.',
         });
       }
     } catch {
-      setSnackbar({ show: true, type: 'error', message: 'An unexpected error occurred.' });
+      setSnackbar({ show: true, type: 'error', message: 'Network error while saving outfit.' });
     } finally {
       setIsCreating(false);
     }
@@ -156,7 +196,7 @@ function Home_Page() {
   const isFormLocked = isCreating || isReadingImage;
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0B0D] text-[#1D1D1F] dark:text-[#F5F5F7] font-sans flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen bg-[#f7f4ee] dark:bg-[#161513] text-[#1f1b16] dark:text-[#efe9de] font-sans flex flex-col justify-between transition-colors duration-150">
       <Snackbar
         show={snackbar.show}
         type={snackbar.type}
@@ -167,68 +207,92 @@ function Home_Page() {
       <div>
         <Navbar />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 flex flex-col gap-6">
-          {/* Top Bento Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Welcome Card */}
-            <ScrollReveal y={10} duration={0.35} className="h-full">
-              <div className="h-full rounded-3xl p-6 sm:p-7 bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-5">
-                <div className="flex flex-col gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6E6E73] dark:text-[#A1A1A6]">
-                    Studio
-                  </span>
-
-                  <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    Welcome, @{authState?.user?.user_name || 'Curator'}
-                  </h1>
-                  <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#A1A1A6] leading-relaxed">
-                    Manage your garments, assemble collections, and keep your daily rotation ready.
-                  </p>
-                </div>
-
-                <div className="pt-1 flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/outfits')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white transition-all cursor-pointer select-none active:scale-[0.98]"
-                  >
-                    <Shirt className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
-                    <span>Browse Outfits</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/future_plans')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7] bg-[#F5F5F7] hover:bg-zinc-200/80 dark:bg-[#232326] dark:hover:bg-[#2C2C2E] border border-black/[0.05] dark:border-white/[0.07] transition-colors cursor-pointer select-none active:scale-[0.98]"
-                  >
-                    <Calendar className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
-                    <span>Schedule</span>
-                  </button>
-                </div>
+        <main id="main-content" tabIndex={-1} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6 outline-none">
+          <ScrollReveal y={8} duration={0.32} className="flex flex-col gap-6">
+            {/* Page Header */}
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-medium text-[#1f1b16] dark:text-[#efe9de]">
+                  Studio
+                </h1>
+                <p className="text-sm text-[#5e554a] dark:text-[#b3aca0] mt-1">
+                  Check today’s readiness, switch your active rotation, or add a new garment
+                </p>
               </div>
-            </ScrollReveal>
+              <span className="font-mono-tabular text-xs text-[#686056] dark:text-[#9d968b]">
+                @{authState?.user?.user_name || 'member'}
+              </span>
+            </div>
 
-            {/* Today's Look Card */}
-            <ScrollReveal y={10} delay={0.05} duration={0.35} className="h-full">
-              <div className="h-full rounded-3xl p-6 sm:p-7 bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col justify-between gap-5">
+            {/* Wardrobe Readiness Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 border-y border-[#1f1b16]/[0.09] dark:border-[#efe9de]/[0.09] divide-y lg:divide-y-0 lg:divide-x divide-[#1f1b16]/[0.08] dark:divide-[#efe9de]/[0.08]">
+              <button
+                type="button"
+                onClick={() => navigate('/outfits')}
+                className="text-left py-4 px-2 sm:px-4 hover:bg-[#efe9df]/50 dark:hover:bg-[#1c1a18] transition-colors duration-150 cursor-pointer flex flex-col gap-1"
+              >
+                <span className="text-xs text-[#686056] dark:text-[#9d968b]">Garments</span>
+                <span className="font-mono-tabular text-xl font-medium">
+                  {userOutfits.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/outfits')}
+                className="text-left py-4 px-2 sm:px-4 hover:bg-[#efe9df]/50 dark:hover:bg-[#1c1a18] transition-colors duration-150 cursor-pointer flex flex-col gap-1"
+              >
+                <span className="text-xs text-[#686056] dark:text-[#9d968b]">Wash readiness</span>
+                <span className="font-mono-tabular text-sm sm:text-base font-medium flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                  <span className="text-[#16a34a] dark:text-[#4cc38a]">{cleanOutfitsCount} clean</span>
+                  <span className="text-[#686056] dark:text-[#9d968b]">·</span>
+                  <span>{laundryOutfitsCount} laundry</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/dresses')}
+                className="text-left py-4 px-2 sm:px-4 hover:bg-[#efe9df]/50 dark:hover:bg-[#1c1a18] transition-colors duration-150 cursor-pointer flex flex-col gap-1"
+              >
+                <span className="text-xs text-[#686056] dark:text-[#9d968b]">Collections</span>
+                <span className="font-mono-tabular text-xl font-medium">
+                  {userCollections.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/future_plans')}
+                className="text-left py-4 px-2 sm:px-4 hover:bg-[#efe9df]/50 dark:hover:bg-[#1c1a18] transition-colors duration-150 cursor-pointer flex flex-col gap-1"
+              >
+                <span className="text-xs text-[#686056] dark:text-[#9d968b]">Scheduled today</span>
+                <span className="font-mono-tabular text-xl font-medium">
+                  {todayPlans.length}
+                </span>
+              </button>
+            </div>
+
+            {/* Primary Worktop Row */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Today's Rotation Card */}
+              <div className="lg:col-span-7 h-full rounded-2xl p-6 atelier-card flex flex-col justify-between gap-5">
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6E6E73] dark:text-[#A1A1A6]">
-                      Today’s Rotation
+                    <span className="text-xs text-[#686056] dark:text-[#9d968b]">
+                      Today’s rotation
                     </span>
 
-                    <span
-                      className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full border ${
-                        todayDressStatus
-                          ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20'
-                          : 'text-[#6E6E73] dark:text-[#A1A1A6] bg-[#F5F5F7] dark:bg-[#232326] border-black/[0.06] dark:border-white/[0.08]'
-                      }`}
-                    >
+                    <span className="inline-flex items-center gap-2 text-xs text-[#5e554a] dark:text-[#b3aca0]">
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          todayDressStatus ? 'bg-emerald-500' : 'bg-zinc-400'
+                        className={`w-2 h-2 rounded-full ${
+                          todayDressStatus
+                            ? 'bg-[#16a34a] dark:bg-[#4cc38a]'
+                            : 'bg-[#686056] dark:bg-[#9d968b]'
                         }`}
+                        aria-hidden="true"
                       />
-                      <span>{todayDressStatus ? 'Selected' : 'Unassigned'}</span>
+                      <span>{todayDressStatus ? 'Active' : 'Not set'}</span>
                     </span>
                   </div>
 
@@ -241,57 +305,105 @@ function Home_Page() {
                       <button
                         type="button"
                         onClick={openTodayDress}
-                        className="text-left text-xl sm:text-2xl font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7] hover:text-[#0071E3] dark:hover:text-[#2997FF] transition-colors inline-flex items-center gap-2 cursor-pointer"
+                        className="text-left text-xl sm:text-2xl font-medium text-[#1f1b16] dark:text-[#efe9de] hover:text-[#b54720] dark:hover:text-[#d97745] transition-colors duration-150 inline-flex items-center gap-2 cursor-pointer"
                       >
                         <span>{todayDress}</span>
-                        <ArrowUpRight className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
+                        <ArrowUpRight className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                       </button>
                     ) : (
-                      <p className="text-base sm:text-lg font-medium text-[#6E6E73] dark:text-[#A1A1A6]">
-                        {todayEmptyDressMsg || 'No collection assigned for today yet.'}
+                      <p className="text-base font-medium text-[#5e554a] dark:text-[#b3aca0]">
+                        {todayEmptyDressMsg || 'No collection chosen for today'}
+                      </p>
+                    )}
+
+                    {todayPlans.length > 0 && (
+                      <p className="text-xs text-[#5e554a] dark:text-[#b3aca0] mt-2">
+                        Today’s calendar: <strong className="font-medium text-[#1f1b16] dark:text-[#efe9de]">{todayPlans[0].notes}</strong>
                       </p>
                     )}
                   </div>
                 </div>
 
-                <div className="pt-1">
+                <div className="flex flex-wrap items-center gap-2.5">
                   {todayDressStatus && todayDress ? (
                     <button
                       type="button"
                       onClick={openTodayDress}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7] bg-[#F5F5F7] hover:bg-zinc-200/80 dark:bg-[#232326] dark:hover:bg-[#2C2C2E] border border-black/[0.05] dark:border-white/[0.07] transition-colors cursor-pointer select-none active:scale-[0.98]"
+                      className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium text-[#1f1b16] dark:text-[#efe9de] bg-[#efe9df] hover:bg-[#e5ddd0] dark:bg-[#262421] dark:hover:bg-[#302d29] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] transition-colors duration-150 cursor-pointer select-none"
                     >
-                      <span>View Collection</span>
-                      <ArrowRight className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                      <span>Open collection</span>
+                      <ArrowRight className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => navigate('/dresses')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white transition-all cursor-pointer select-none active:scale-[0.98]"
+                      className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium bg-[#b54720] text-[#fdfbf7] hover:bg-[#9b3b19] dark:bg-[#d97745] dark:text-[#161513] dark:hover:bg-[#e38656] transition-colors duration-150 cursor-pointer select-none"
                     >
-                      <Layers className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
-                      <span>Choose for Today</span>
+                      <Layers className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                      <span>Choose today’s rotation</span>
+                    </button>
+                  )}
+
+                  {todayPlans.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/future_plans')}
+                      className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-xs font-medium text-[#5e554a] dark:text-[#b3aca0] hover:text-[#1f1b16] dark:hover:text-[#efe9de] transition-colors duration-150 cursor-pointer"
+                    >
+                      <Calendar className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                      <span>Open schedule</span>
                     </button>
                   )}
                 </div>
               </div>
-            </ScrollReveal>
-          </div>
 
-          {/* Add Outfit Card */}
-          <ScrollReveal y={14} delay={0.08} duration={0.35}>
-            <div className="rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col gap-5">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#F5F5F7] dark:bg-[#232326] border border-black/[0.05] dark:border-white/[0.07] flex items-center justify-center text-[#1D1D1F] dark:text-[#F5F5F7]">
-                  <Plus className="w-4 h-4 stroke-[2]" aria-hidden="true" />
-                </div>
-                <div className="flex flex-col">
-                  <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    Add New Outfit
+              {/* Quick Archive Links */}
+              <div className="lg:col-span-5 h-full rounded-2xl p-6 atelier-card flex flex-col justify-between gap-5">
+                <div>
+                  <span className="text-xs text-[#686056] dark:text-[#9d968b]">Archive views</span>
+                  <h2 className="text-lg font-medium text-[#1f1b16] dark:text-[#efe9de] mt-1">
+                    Open garments or calendar
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#A1A1A6]">
-                    Upload a photo and add a short note to catalog it in your wardrobe.
+                  <p className="text-sm text-[#5e554a] dark:text-[#b3aca0] mt-1 leading-relaxed">
+                    Filter clean garments for packing, group collections, or check upcoming event
+                    dates.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/outfits')}
+                    className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium bg-[#1f1b16] text-[#fdfbf7] hover:bg-[#332d25] dark:bg-[#efe9de] dark:text-[#161513] dark:hover:bg-white transition-colors duration-150 cursor-pointer select-none"
+                  >
+                    <Shirt className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                    <span>Browse outfits</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/future_plans')}
+                    className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium text-[#1f1b16] dark:text-[#efe9de] bg-[#efe9df] hover:bg-[#e5ddd0] dark:bg-[#262421] dark:hover:bg-[#302d29] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] transition-colors duration-150 cursor-pointer select-none"
+                  >
+                    <Calendar className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                    <span>Open schedule</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Add Outfit Form */}
+            <div className="rounded-2xl p-6 sm:p-8 atelier-card flex flex-col gap-5">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-lg bg-[#efe9df] dark:bg-[#262421] border border-[#1f1b16]/[0.06] dark:border-[#efe9de]/[0.06] flex items-center justify-center text-[#686056] dark:text-[#9d968b]">
+                  <Plus className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-medium text-[#1f1b16] dark:text-[#efe9de]">
+                    Add outfit
+                  </h2>
+                  <p className="text-sm text-[#5e554a] dark:text-[#b3aca0]">
+                    Add a photo and short description to save a garment
                   </p>
                 </div>
               </div>
@@ -300,11 +412,11 @@ function Home_Page() {
                 <input
                   disabled={isFormLocked}
                   aria-label="Outfit description"
-                  className="w-full rounded-2xl bg-[#F5F5F7] dark:bg-[#1C1C1E] border border-black/[0.08] dark:border-white/[0.08] px-4 py-3 text-xs sm:text-sm text-[#1D1D1F] dark:text-[#F5F5F7] placeholder:text-[#86868B] outline-none focus:border-[#0071E3] focus:ring-2 focus:ring-[#0071E3]/15 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full h-10 rounded-lg bg-[#f7f4ee] dark:bg-[#262421] border border-[#1f1b16]/[0.1] dark:border-[#efe9de]/[0.1] px-3.5 text-sm text-[#1f1b16] dark:text-[#efe9de] placeholder:text-[#686056] dark:placeholder:text-[#9d968b] outline-none focus:border-[#b54720] dark:focus:border-[#d97745] transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
                   onChange={(e) => setOutfitBody(e.target.value)}
                   value={outfitBody}
                   type="text"
-                  placeholder="Describe your outfit (e.g., Navy linen blazer with cream trousers)..."
+                  placeholder="Outfit description (e.g. Cream linen overshirt)"
                   required
                 />
 
@@ -321,71 +433,76 @@ function Home_Page() {
                 {!imageFile ? (
                   <label
                     htmlFor={isFormLocked ? undefined : 'outfit-file-upload'}
-                    className={`border border-dashed border-black/[0.14] dark:border-white/[0.16] rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center gap-2 transition-all ${
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    className={`border border-dashed rounded-xl p-6 sm:p-8 flex flex-col items-center justify-center gap-2 transition-colors duration-150 ${
                       isFormLocked
-                        ? 'opacity-50 cursor-not-allowed bg-[#F5F5F7] dark:bg-[#1C1C1E]'
-                        : 'bg-[#F5F5F7]/60 hover:bg-[#F5F5F7] dark:bg-[#1C1C1E]/60 dark:hover:bg-[#1C1C1E] hover:border-black/25 dark:hover:border-white/25 cursor-pointer group'
+                        ? 'opacity-50 cursor-not-allowed bg-[#f7f4ee] dark:bg-[#262421] border-[#1f1b16]/[0.16] dark:border-[#efe9de]/[0.16]'
+                        : isDragging
+                        ? 'border-[#b54720] dark:border-[#d97745] bg-[#b54720]/[0.06] dark:bg-[#d97745]/[0.08] cursor-pointer'
+                        : 'border-[#1f1b16]/[0.16] dark:border-[#efe9de]/[0.16] bg-[#f7f4ee]/60 hover:bg-[#efe9df]/70 dark:bg-[#262421]/50 dark:hover:bg-[#262421] cursor-pointer'
                     }`}
                   >
                     {isReadingImage ? (
                       <div className="flex flex-col items-center gap-2">
                         <Spinner size="sm" />
-                        <span className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                          Preparing image...
+                        <span className="text-xs text-[#5e554a] dark:text-[#b3aca0]">
+                          Compressing photo
                         </span>
                       </div>
                     ) : (
                       <>
-                        <div className="w-10 h-10 rounded-full bg-white dark:bg-[#232326] border border-black/[0.06] dark:border-white/[0.08] text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center group-hover:scale-105 transition-transform">
-                          <UploadCloud className="w-4 h-4 stroke-[1.75]" aria-hidden="true" />
+                        <div className="w-9 h-9 rounded-lg bg-[#fdfbf7] dark:bg-[#1c1a18] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] text-[#686056] dark:text-[#9d968b] flex items-center justify-center">
+                          <UploadCloud className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                         </div>
-                        <span className="text-xs sm:text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                          Choose Outfit Photo
+                        <span className="text-sm font-medium text-[#1f1b16] dark:text-[#efe9de]">
+                          Choose outfit photo
                         </span>
-                        <span className="text-[11px] text-[#86868B]">
-                          PNG, JPG, WEBP, GIF, or AVIF up to 10 MB
+                        <span className="font-mono-tabular text-xs text-[#686056] dark:text-[#9d968b]">
+                          PNG, JPG, WEBP, GIF, AVIF · max 10 MB
                         </span>
                       </>
                     )}
                   </label>
                 ) : (
-                  <div className="rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-[#F5F5F7] dark:bg-[#1C1C1E] p-3 sm:p-4 flex items-center justify-between gap-3">
+                  <div className="rounded-xl border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] bg-[#f7f4ee] dark:bg-[#262421] p-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.08] flex-shrink-0 bg-zinc-200 dark:bg-zinc-800">
+                      <div className="relative w-14 h-14 rounded-lg overflow-hidden border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] shrink-0 bg-[#efe9df] dark:bg-[#1c1a18]">
                         <img
                           src={imageFile}
-                          alt="Selected outfit preview"
+                          alt="Selected outfit draft preview"
                           className="w-full h-full object-cover"
                         />
                       </div>
                       <div className="flex flex-col min-w-0">
-                        <span className="text-xs sm:text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7] truncate">
-                          {outfitImage?.name || 'Selected outfit image'}
+                        <span className="text-sm font-medium text-[#1f1b16] dark:text-[#efe9de] truncate">
+                          {outfitImage?.name || 'Draft photo'}
                         </span>
-                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                        <span className="font-mono-tabular text-xs text-[#16a34a] dark:text-[#4cc38a]">
                           {outfitImage?.size
-                            ? `${(outfitImage.size / (1024 * 1024)).toFixed(2)} MB · Ready`
-                            : 'Ready'}
+                            ? `${(outfitImage.size / (1024 * 1024)).toFixed(2)} MB · Ready to upload`
+                            : 'Ready to upload'}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                       <label
                         htmlFor={isFormLocked ? undefined : 'outfit-file-upload'}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                        className={`inline-flex items-center h-8 px-3 rounded-lg text-xs font-medium border transition-colors duration-150 ${
                           isFormLocked
-                            ? 'opacity-40 cursor-not-allowed bg-transparent border-transparent'
-                            : 'bg-white hover:bg-zinc-100 dark:bg-[#2C2C2E] dark:hover:bg-[#3A3A3C] border-black/[0.08] dark:border-white/[0.08] cursor-pointer text-[#1D1D1F] dark:text-[#F5F5F7]'
+                            ? 'opacity-40 cursor-not-allowed border-transparent'
+                            : 'bg-[#fdfbf7] hover:bg-[#efe9df] dark:bg-[#1c1a18] dark:hover:bg-[#302d29] border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] cursor-pointer text-[#1f1b16] dark:text-[#efe9de]'
                         }`}
                       >
-                        Change
+                        Replace
                       </label>
                       <button
                         type="button"
                         disabled={isFormLocked}
                         onClick={handleClearImage}
-                        className="px-3 py-1.5 rounded-full text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors disabled:opacity-40"
+                        className="h-8 px-3 rounded-lg text-xs font-medium text-[#dc2626] dark:text-[#e5484d] hover:bg-[#dc2626]/10 cursor-pointer transition-colors duration-150 disabled:opacity-40"
                       >
                         Remove
                       </button>
@@ -396,24 +513,73 @@ function Home_Page() {
                 <div className="flex justify-start pt-1">
                   <button
                     type="submit"
-                    disabled={isFormLocked}
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-full font-medium text-xs sm:text-sm bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none flex items-center justify-center gap-2 active:scale-[0.98]"
+                    disabled={isFormLocked || !outfitBody.trim() || !outfitImage}
+                    className="w-full sm:w-auto h-10 px-5 rounded-lg font-medium text-sm bg-[#b54720] text-[#fdfbf7] hover:bg-[#9b3b19] dark:bg-[#d97745] dark:text-[#161513] dark:hover:bg-[#e38656] transition-colors duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none inline-flex items-center justify-center gap-2"
                   >
                     {isCreating ? (
                       <>
                         <Spinner size="xs" color="currentColor" />
-                        <span>Saving...</span>
+                        <span>Saving</span>
                       </>
                     ) : (
                       <>
-                        <Plus className="w-3.5 h-3.5 stroke-[2]" aria-hidden="true" />
-                        <span>Save to Wardrobe</span>
+                        <Plus className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                        <span>Save outfit</span>
                       </>
                     )}
                   </button>
                 </div>
               </form>
             </div>
+
+            {/* Recent Garments in Archive */}
+            {recentOutfits.length > 0 && (
+              <div className="flex flex-col gap-4 pt-2">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-lg font-medium">Recent garments</h2>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/outfits')}
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-[#b54720] dark:text-[#d97745] hover:underline cursor-pointer"
+                  >
+                    <span>View all ({userOutfits.length})</span>
+                    <ArrowRight className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="grid gap-4 sm:gap-5 grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4">
+                  {recentOutfits.map((uo) => (
+                    <div
+                      key={uo.outfit_id}
+                      onClick={() => navigate(`/outfits/${uo.outfit_id}`)}
+                      className="group h-full rounded-2xl atelier-card hover:!border-[#1f1b16]/[0.18] dark:hover:!border-[#efe9de]/[0.2] hover:-translate-y-0.5 overflow-hidden transition-[transform,border-color] duration-200 cursor-pointer flex flex-col"
+                    >
+                      <div className="relative aspect-[4/5] w-full overflow-hidden">
+                        <OutfitImage src={uo.image_url} alt={uo.body || 'Garment'} />
+                        <div className="absolute top-3 left-3 pointer-events-none">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-[#fdfbf7]/90 dark:bg-[#161513]/85 text-[#1f1b16] dark:text-[#efe9de] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.12] backdrop-blur-sm">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                uo.is_active
+                                  ? 'bg-[#16a34a] dark:bg-[#4cc38a]'
+                                  : 'bg-amber-600 dark:bg-amber-400'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span>{uo.is_active ? 'Clean' : 'In laundry'}</span>
+                          </span>
+                        </div>
+                      </div>
+                      <div className="p-4">
+                        <p className="text-sm font-medium text-[#1f1b16] dark:text-[#efe9de] truncate group-hover:text-[#b54720] dark:group-hover:text-[#d97745] transition-colors duration-150">
+                          {uo.body || 'Untitled garment'}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </ScrollReveal>
         </main>
       </div>

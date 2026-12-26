@@ -12,6 +12,7 @@ import Footer from '../components/footer';
 import Snackbar from '../components/snackbar';
 import Spinner from '../components/spinner';
 import OutfitImage from '../components/OutfitImage.jsx';
+import ShareButton from '../components/ShareButton.jsx';
 import { ScrollReveal } from '../components/motion/index.jsx';
 import { getAvatarForGender, isValidRouteId } from '../utils/security.js';
 
@@ -25,6 +26,7 @@ export default function ProfileId() {
   const [loading, setLoading] = React.useState(true);
   const [userProfile, setUserProfile] = React.useState([]);
   const [message, setMessage] = React.useState('');
+  const [loadError, setLoadError] = React.useState(false);
   const [isFollowing, setIsFollowing] = React.useState(false);
   const [snackbar, setSnackbar] = React.useState({ show: false, type: 'success', message: '' });
 
@@ -42,10 +44,17 @@ export default function ProfileId() {
 
     async function fetchProfile() {
       setLoading(true);
+      setLoadError(false);
       try {
         await dispatch(getFriendorOtherProfile({ pId })).unwrap();
-      } catch {
-        setMessage('Unable to load profile.');
+      } catch (err) {
+        const errMsg = typeof err?.message === 'string' ? err.message : '';
+        if (errMsg.toLowerCase().includes('private')) {
+          setMessage('Profile is private. Connect to view their wardrobe.');
+        } else {
+          setLoadError(true);
+          setMessage('Could not load this profile. Check your connection and try again.');
+        }
       } finally {
         setLoading(false);
       }
@@ -69,12 +78,13 @@ export default function ProfileId() {
   React.useEffect(() => {
     if (connSelector.otherPersonProfile?.length > 0) {
       setUserProfile(connSelector.otherPersonProfile);
+      setLoadError(false);
       setMessage('');
-    } else {
+    } else if (!loadError && !loading) {
       setUserProfile([]);
-      setMessage('Profile is locked or private. Connect to view their wardrobe.');
+      setMessage('Profile is private. Connect to view their wardrobe.');
     }
-  }, [connSelector.otherPersonProfile]);
+  }, [connSelector.otherPersonProfile, loadError, loading]);
 
   const handleFollow = async () => {
     if (isFollowing || clickedPending || !isValidRouteId(pId)) return;
@@ -104,7 +114,7 @@ export default function ProfileId() {
   const avatarSrc = getAvatarForGender(profileData?.gender);
 
   return (
-    <div className="min-h-screen bg-[#F5F5F7] dark:bg-[#0B0B0D] text-[#1D1D1F] dark:text-[#F5F5F7] font-sans flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen bg-[#f7f4ee] dark:bg-[#161513] text-[#1f1b16] dark:text-[#efe9de] font-sans flex flex-col justify-between transition-colors duration-150">
       <Snackbar
         show={snackbar.show}
         type={snackbar.type}
@@ -115,29 +125,29 @@ export default function ProfileId() {
       <div>
         <Navbar />
 
-        <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 flex flex-col gap-6">
-          <ScrollReveal y={10} duration={0.3}>
-            <button
-              type="button"
-              onClick={() => navigate('/connections')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-[#1D1D1F] dark:text-[#F5F5F7] bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] transition-all cursor-pointer w-fit select-none active:scale-[0.98] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
-              <span>Back to People</span>
-            </button>
-          </ScrollReveal>
-
-          {loading ? (
-            <div className="py-24 flex flex-col items-center justify-center gap-3">
-              <Spinner size="lg" label="Loading profile..." />
+        <main id="main-content" tabIndex={-1} className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 flex flex-col gap-6 outline-none">
+          <ScrollReveal y={8} duration={0.32} className="flex flex-col gap-6">
+            <div>
+              <button
+                type="button"
+                onClick={() => navigate('/connections')}
+                className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium text-[#1f1b16] dark:text-[#efe9de] bg-[#fdfbf7] dark:bg-[#1c1a18] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] hover:bg-[#efe9df] dark:hover:bg-[#262421] transition-colors duration-150 cursor-pointer w-fit select-none"
+              >
+                <ArrowLeft className="w-4 h-4 stroke-[1.5] text-[#686056] dark:text-[#9d968b]" aria-hidden="true" />
+                <span>Back to people</span>
+              </button>
             </div>
-          ) : userProfile.length > 0 && profileData ? (
-            <div className="flex flex-col gap-6">
-              {/* Profile Hero */}
-              <ScrollReveal y={12} duration={0.35}>
-                <div className="rounded-3xl p-6 sm:p-8 bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6">
+
+            {loading ? (
+              <div className="py-24 flex flex-col items-center justify-center gap-3">
+                <Spinner size="lg" label="Loading profile" />
+              </div>
+            ) : userProfile.length > 0 && profileData ? (
+              <div className="flex flex-col gap-6">
+                {/* Profile Hero */}
+                <div className="rounded-2xl p-6 sm:p-8 atelier-card flex flex-col sm:flex-row items-center sm:items-start justify-between gap-6">
                   <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-6 text-center sm:text-left min-w-0">
-                    <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border border-black/[0.08] dark:border-white/[0.1] p-1 flex-shrink-0 bg-[#F5F5F7] dark:bg-[#232326]">
+                    <div className="w-24 h-24 rounded-full border border-[#1f1b16]/[0.1] dark:border-[#efe9de]/[0.1] p-1 shrink-0 bg-[#efe9df] dark:bg-[#262421]">
                       <img
                         src={avatarSrc}
                         alt={profileData?.user_name || 'Avatar'}
@@ -146,58 +156,59 @@ export default function ProfileId() {
                     </div>
 
                     <div className="flex flex-col gap-1 min-w-0">
-                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight truncate">
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                        <h1 className="text-2xl sm:text-3xl font-medium truncate">
                           @{profileData?.user_name}
                         </h1>
 
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-medium border select-none ${
-                            profileData?.is_public
-                              ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20'
-                              : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20'
-                          }`}
-                        >
+                        <span className="inline-flex items-center gap-2 text-xs text-[#5e554a] dark:text-[#b3aca0] select-none">
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              profileData?.is_public ? 'bg-emerald-500' : 'bg-amber-500'
+                            className={`w-2 h-2 rounded-full ${
+                              profileData?.is_public
+                                ? 'bg-[#16a34a] dark:bg-[#4cc38a]'
+                                : 'bg-amber-600 dark:bg-amber-400'
                             }`}
+                            aria-hidden="true"
                           />
                           <span>{profileData?.is_public ? 'Public' : 'Private'}</span>
                         </span>
                       </div>
 
-                      <p className="text-base text-[#1D1D1F]/80 dark:text-[#F5F5F7]/80 font-medium">
+                      <p className="text-base text-[#1f1b16]/85 dark:text-[#efe9de]/85">
                         {profileData?.first_name} {profileData?.last_name}
                       </p>
 
-                      <div className="pt-2 flex items-center justify-center sm:justify-start gap-4 text-xs sm:text-sm text-[#6E6E73] dark:text-[#A1A1A6]">
+                      <div className="pt-2 flex items-center justify-center sm:justify-start gap-4 text-sm text-[#5e554a] dark:text-[#b3aca0]">
                         <span>
-                          <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">
+                          <strong className="font-mono-tabular font-medium text-[#1f1b16] dark:text-[#efe9de]">
                             {userProfile[0]?.TotalOutfits ?? 0}
                           </strong>{' '}
-                          Outfits
+                          outfits
                         </span>
                         <span>·</span>
                         <span>
-                          <strong className="text-[#1D1D1F] dark:text-[#F5F5F7]">
+                          <strong className="font-mono-tabular font-medium text-[#1f1b16] dark:text-[#efe9de]">
                             {userProfile[0]?.TotalDresses ?? 0}
                           </strong>{' '}
-                          Collections
+                          collections
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex-shrink-0">
+                  <div className="shrink-0 flex flex-wrap items-center justify-center sm:justify-end gap-2">
+                    <ShareButton
+                      title={profileData?.user_name ? `@${profileData.user_name} on LookLoom` : 'LookLoom'}
+                      onCopied={(msg) => setSnackbar({ show: true, type: 'info', message: msg })}
+                    />
                     {isFriend ? (
-                      <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 select-none">
-                        <Check className="w-3.5 h-3.5 stroke-[2.25]" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium text-[#16a34a] dark:text-[#4cc38a] bg-[#16a34a]/10 border border-[#16a34a]/20 select-none">
+                        <Check className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                         <span>Connected</span>
                       </span>
                     ) : clickedPending ? (
-                      <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 select-none">
-                        <Clock className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 select-none">
+                        <Clock className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                         <span>Pending</span>
                       </span>
                     ) : (
@@ -205,16 +216,16 @@ export default function ProfileId() {
                         type="button"
                         disabled={isFollowing}
                         onClick={handleFollow}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 select-none"
+                        className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium bg-[#b54720] text-[#fdfbf7] hover:bg-[#9b3b19] dark:bg-[#d97745] dark:text-[#161513] dark:hover:bg-[#e38656] transition-colors duration-150 cursor-pointer disabled:opacity-50 select-none"
                       >
                         {isFollowing ? (
                           <>
                             <Spinner size="xs" color="currentColor" />
-                            <span>Connecting...</span>
+                            <span>Connecting</span>
                           </>
                         ) : (
                           <>
-                            <UserPlus className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+                            <UserPlus className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
                             <span>Connect</span>
                           </>
                         )}
@@ -222,103 +233,94 @@ export default function ProfileId() {
                     )}
                   </div>
                 </div>
-              </ScrollReveal>
 
-              {/* Today's Look */}
-              {userProfile[0]?.TodayDressId ? (
-                <ScrollReveal y={12} delay={0.06} duration={0.35}>
+                {/* Today's Look */}
+                {userProfile[0]?.TodayDressId ? (
                   <div className="flex flex-col gap-4">
-                    <h2 className="text-lg sm:text-xl font-semibold tracking-tight">
-                      Today’s Look:{' '}
-                      <span className="text-[#6E6E73] dark:text-[#A1A1A6] font-medium">
+                    <h2 className="text-lg font-medium">
+                      Today’s rotation ·{' '}
+                      <span className="text-[#5e554a] dark:text-[#b3aca0] font-normal">
                         {todayDressName}
                       </span>
                     </h2>
 
                     {todayDresses?.length > 0 ? (
-                      <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                      <div className="grid gap-4 sm:gap-5 grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         {todayDresses.map((outfit, index) => (
-                          <ScrollReveal
+                          <div
                             key={outfit.outfit_id || index}
-                            y={12}
-                            delay={Math.min((index % 4) * 0.04, 0.16)}
-                            amount={0.08}
-                            duration={0.35}
+                            className="group h-full rounded-2xl atelier-card hover:!border-[#1f1b16]/[0.18] dark:hover:!border-[#efe9de]/[0.2] hover:-translate-y-0.5 overflow-hidden transition-[transform,border-color] duration-200 flex flex-col"
                           >
-                            <div className="rounded-3xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#161618] overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col">
-                              <div className="relative aspect-[4/5] w-full overflow-hidden">
-                                <OutfitImage src={outfit.image_url} alt={outfit.body || 'Outfit'} />
-                              </div>
-                              <div className="p-4 flex flex-col gap-1">
-                                <h3 className="font-medium text-sm truncate">
-                                  {outfit.body || 'Untitled Look'}
-                                </h3>
-                                <span className="text-xs text-[#6E6E73] dark:text-[#A1A1A6]">
-                                  {outfit.created_at
-                                    ? new Date(outfit.created_at).toLocaleDateString('en-US', {
-                                        month: 'short',
-                                        day: 'numeric',
-                                      })
-                                    : 'Cataloged'}
-                                </span>
-                              </div>
+                            <div className="relative aspect-[4/5] w-full overflow-hidden">
+                              <OutfitImage src={outfit.image_url} alt={outfit.body || 'Outfit'} />
                             </div>
-                          </ScrollReveal>
+                            <div className="p-4 flex flex-col gap-1">
+                              <h3 className="font-medium text-sm truncate">
+                                {outfit.body || 'Untitled look'}
+                              </h3>
+                              <span className="font-mono-tabular text-xs text-[#686056] dark:text-[#9d968b]">
+                                {outfit.created_at
+                                  ? new Date(outfit.created_at).toLocaleDateString('en-US', {
+                                      month: 'short',
+                                      day: 'numeric',
+                                    })
+                                  : 'Cataloged'}
+                              </span>
+                            </div>
+                          </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-sm text-[#6E6E73] dark:text-[#A1A1A6]">
-                        No outfits in today’s collection.
+                      <p className="text-sm text-[#5e554a] dark:text-[#b3aca0]">
+                        No outfits in today’s rotation.
                       </p>
                     )}
                   </div>
-                </ScrollReveal>
-              ) : (
-                <div className="rounded-3xl p-8 bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] text-center text-[#6E6E73] dark:text-[#A1A1A6] text-sm">
-                  No collection selected for today.
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-3xl p-12 bg-white dark:bg-[#161618] border border-black/[0.06] dark:border-white/[0.08] flex flex-col items-center justify-center text-center gap-4 max-w-lg mx-auto shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <div className="w-12 h-12 rounded-2xl bg-[#F5F5F7] dark:bg-[#232326] text-[#1D1D1F] dark:text-[#F5F5F7] flex items-center justify-center">
-                <Lock className="w-5 h-5 stroke-[1.75]" aria-hidden="true" />
-              </div>
-              <h2 className="text-lg font-semibold tracking-tight">
-                {message || 'Profile Private'}
-              </h2>
-              <p className="text-xs sm:text-sm text-[#6E6E73] dark:text-[#A1A1A6]">
-                This profile is private. Send a connection request to view their wardrobe.
-              </p>
-
-              {isValidRouteId(pId) &&
-                (!clickedPending ? (
-                  <button
-                    type="button"
-                    disabled={isFollowing}
-                    onClick={handleFollow}
-                    className="mt-2 inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-xs sm:text-sm font-medium bg-[#1D1D1F] text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#1D1D1F] dark:hover:bg-white active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    {isFollowing ? (
-                      <>
-                        <Spinner size="xs" color="currentColor" />
-                        <span>Sending...</span>
-                      </>
-                    ) : (
-                      <>
-                        <UserPlus className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
-                        <span>Send Request</span>
-                      </>
-                    )}
-                  </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 select-none mt-2">
-                    <Clock className="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
-                    <span>Request Pending</span>
-                  </span>
-                ))}
-            </div>
-          )}
+                  <div className="rounded-2xl p-8 bg-[#fdfbf7] dark:bg-[#1c1a18] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] text-center text-[#5e554a] dark:text-[#b3aca0] text-sm">
+                    No collection selected for today.
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-2xl p-12 bg-[#fdfbf7] dark:bg-[#1c1a18] border border-[#1f1b16]/[0.08] dark:border-[#efe9de]/[0.08] flex flex-col items-center justify-center text-center gap-4 max-w-lg mx-auto">
+                <div className="w-10 h-10 rounded-lg bg-[#efe9df] dark:bg-[#262421] text-[#686056] dark:text-[#9d968b] flex items-center justify-center">
+                  <Lock className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                </div>
+                <h2 className="text-lg font-medium">{loadError ? 'Profile unavailable' : 'Private profile'}</h2>
+                <p className="text-sm text-[#5e554a] dark:text-[#b3aca0]">
+                  {message || 'This profile is private. Send a connection request to view their wardrobe.'}
+                </p>
+
+                {!loadError && isValidRouteId(pId) &&
+                  (!clickedPending ? (
+                    <button
+                      type="button"
+                      disabled={isFollowing}
+                      onClick={handleFollow}
+                      className="mt-2 inline-flex items-center gap-2 h-9 px-5 rounded-lg text-sm font-medium bg-[#b54720] text-[#fdfbf7] hover:bg-[#9b3b19] dark:bg-[#d97745] dark:text-[#161513] dark:hover:bg-[#e38656] transition-colors duration-150 cursor-pointer disabled:opacity-50"
+                    >
+                      {isFollowing ? (
+                        <>
+                          <Spinner size="xs" color="currentColor" />
+                          <span>Sending</span>
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                          <span>Send request</span>
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-2 h-9 px-4 rounded-lg text-sm font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 select-none mt-2">
+                      <Clock className="w-4 h-4 stroke-[1.5]" aria-hidden="true" />
+                      <span>Request pending</span>
+                    </span>
+                  ))}
+              </div>
+            )}
+          </ScrollReveal>
         </main>
       </div>
 

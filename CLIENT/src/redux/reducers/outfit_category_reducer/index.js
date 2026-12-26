@@ -69,8 +69,7 @@ const outfit_category_slice=createSlice({
         .addCase(is_this_today_dress.fulfilled,(state,action)=>{
             state.isSuccess=true;
             state.isError=false;
-            state.isPending=true;
-            state.today_dress_set=true;
+            state.isPending=false;
             state.message=action.payload?.message;
         })//show__dresses_history
         .addCase(show__dresses_history.pending,(state,_)=>{

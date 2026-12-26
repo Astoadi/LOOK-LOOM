@@ -85,7 +85,33 @@ export const GetMyIncomingRequests=createAsyncThunk(
             return thunkAPI.fulfillWithValue(response.data);
         }catch(e){
             // console.log(e.response.data);
-            return thunkAPI.rejectWithValue(e.response.data);
+            return thunkAPI.rejectWithValue(e?.response?.data);
+        }
+    }
+)
+
+//get sent pending requests
+export const GetMySentRequests=createAsyncThunk(
+    'connection/get_sent_pr',
+    async (_,thunkAPI)=>{
+        try{
+            const response=await client_server.get('/connection/get_sent_pr',{withCredentials:true});
+            return thunkAPI.fulfillWithValue(response.data);
+        }catch(e){
+            return thunkAPI.rejectWithValue(e?.response?.data);
+        }
+    }
+)
+
+//cancel outgoing pending request
+export const CancelSentRequest=createAsyncThunk(
+    'connection/cancel_req/:connection_id',
+    async (data,thunkAPI)=>{
+        try{
+            const response=await client_server.delete(`/connection/cancel_req/${data.connection_id}`,{withCredentials:true});
+            return thunkAPI.fulfillWithValue(response.data);
+        }catch(e){
+            return thunkAPI.rejectWithValue(e?.response?.data);
         }
     }
 )
